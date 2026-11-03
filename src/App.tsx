@@ -35,6 +35,9 @@ import SchedulesPage from './pages/Schedules';
 import MaintenanceManagement from './pages/admin/MaintenanceManagement';
 import ChurchLibrary from './pages/ChurchLibrary';
 import SocialActionPage from './pages/SocialActionPage';
+import DiscipleshipBadgesPage from './pages/DiscipleshipBadgesPage';
+import MemberRegistrationsPage from './pages/admin/MemberRegistrationsPage';
+import RecommendationLetterPage from './pages/admin/RecommendationLetterPage';
 import { Loader2, MessageCircle } from 'lucide-react';
 import { requestNotificationPermission, createNewMemberNotification, checkAndSendBirthdayNotifications } from './lib/notifications';
 import { MiniPlayerProvider } from './context/MiniPlayerContext';
@@ -226,6 +229,14 @@ export default function App() {
                 path="/quiz" 
                 element={user ? <BibleQuizPage role={userRole} /> : <Navigate to="/login" />} 
               />
+              <Route 
+                path="/discipulado" 
+                element={user ? <DiscipleshipBadgesPage role={userRole} /> : <Navigate to="/login" />} 
+              />
+              <Route 
+                path="/medalhas" 
+                element={user ? <DiscipleshipBadgesPage role={userRole} /> : <Navigate to="/login" />} 
+              />
               
               {/* Rotas Administrativas */}
               <Route 
@@ -247,6 +258,26 @@ export default function App() {
               <Route 
                 path="/admin/membros" 
                 element={showSidebar ? <MemberManagement role={userRole} /> : <Navigate to="/" />} 
+              />
+              <Route 
+                path="/admin/registros" 
+                element={user ? <MemberRegistrationsPage role={userRole} /> : <Navigate to="/login" />} 
+              />
+              <Route 
+                path="/registros" 
+                element={user ? <MemberRegistrationsPage role={userRole} /> : <Navigate to="/login" />} 
+              />
+              <Route 
+                path="/admin/cartas" 
+                element={user ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/login" />} 
+              />
+              <Route 
+                path="/admin/carta-recomendacao" 
+                element={user ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/login" />} 
+              />
+              <Route 
+                path="/carta-recomendacao" 
+                element={user ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/login" />} 
               />
               <Route 
                 path="/admin/obreiros" 

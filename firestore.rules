@@ -320,5 +320,18 @@ service cloud.firestore {
         isPastorAdmin()
       );
     }
+
+    // --- Medallas de Discipulado & Progresso Cristão ---
+    match /member_badges/{badgeDocId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if isAdmin() || isPastorAdmin();
+    }
+
+    match /discipleship_progress/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && (request.auth.uid == userId || isAdmin() || isPastorAdmin());
+      allow delete: if isAdmin() || isPastorAdmin();
+    }
   }
 }

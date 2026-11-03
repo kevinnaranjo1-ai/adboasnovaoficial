@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Users, UserPlus, Search, Filter, Mail, Phone, 
   Calendar, CheckCircle2, XCircle, MoreVertical, 
-  ChevronRight, ArrowLeft, Loader2, IdCard, PenTool
+  ChevronRight, ArrowLeft, Loader2, IdCard, PenTool, Hash, Award, CreditCard
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, setDoc, getDoc } from 'firebase/firestore';
@@ -10,13 +10,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import { format, differenceInYears } from 'date-fns';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { ptBR } from 'date-fns/locale';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import BirthdayPicker from '../../components/BirthdayPicker';
 import MemberIDCardModal from '../../components/MemberIDCardModal';
 import SignatureCanvas from '../../components/SignatureCanvas';
 import { createNewMemberNotification } from '../../lib/notifications';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
-import { isNonMemberPosition } from '../../lib/utils';
+import { isNonMemberPosition, hasChurchPosition } from '../../lib/utils';
 
 interface Member {
   id: string;
@@ -25,9 +25,12 @@ interface Member {
   phone?: string;
   whatsapp?: string;
   cpf?: string;
+  rg?: string;
   birthDate?: string;
   department?: string;
   position?: string;
+  congregation?: string;
+  registrationNumber?: string;
   conversionDate?: string;
   isBaptized: boolean;
   isSpiritBaptized: boolean;
@@ -56,6 +59,7 @@ export default function MemberManagement({ role }: MemberManagementProps) {
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [selectedMemberForCard, setSelectedMemberForCard] = useState<Member | null>(null);
+  const [cardModalMode, setCardModalMode] = useState<'horizontal' | 'vertical_cracha'>('horizontal');
   const [memberToDeleteId, setMemberToDeleteId] = useState<string | null>(null);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   const [currentSignature, setCurrentSignature] = useState<string | null>(null);
@@ -120,9 +124,12 @@ export default function MemberManagement({ role }: MemberManagementProps) {
       phone: '',
       whatsapp: '',
       cpf: '',
+      rg: '',
       birthDate: '',
       department: '',
       position: 'Membro',
+      congregation: 'TENDA DA PROMESSA',
+      registrationNumber: '',
       conversionDate: '',
       isBaptized: false,
       isSpiritBaptized: false,
@@ -145,9 +152,12 @@ export default function MemberManagement({ role }: MemberManagementProps) {
       phone: member.phone || '',
       whatsapp: member.whatsapp || '',
       cpf: member.cpf || '',
+      rg: member.rg || '',
       birthDate: member.birthDate || '',
       department: member.department || '',
       position: member.position || 'Membro',
+      congregation: member.congregation || 'TENDA DA PROMESSA',
+      registrationNumber: member.registrationNumber || '',
       conversionDate: member.conversionDate || '',
       isBaptized: member.isBaptized,
       isSpiritBaptized: member.isSpiritBaptized,
@@ -166,9 +176,12 @@ export default function MemberManagement({ role }: MemberManagementProps) {
     phone: '',
     whatsapp: '',
     cpf: '',
+    rg: '',
     birthDate: '',
     department: '',
     position: 'Membro',
+    congregation: 'TENDA DA PROMESSA',
+    registrationNumber: '',
     conversionDate: '',
     isBaptized: false,
     isSpiritBaptized: false,
@@ -277,6 +290,14 @@ export default function MemberManagement({ role }: MemberManagementProps) {
           <p className="text-church-navy/60">Gestão e acompanhamento espiritual da membresia</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link 
+            to="/admin/registros"
+            className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900 shadow-xs transition-all hover:bg-amber-100 active:scale-95"
+            title="Área de Controle e Atribuição de Registros de Membros"
+          >
+            <Hash className="h-4 w-4 text-amber-600" /> 
+            <span className="hidden sm:inline">Controle de Registros</span>
+          </Link>
           {isPastorAdmin && (
             <button 
               onClick={() => setIsSignatureModalOpen(true)}
@@ -433,21 +454,34 @@ export default function MemberManagement({ role }: MemberManagementProps) {
                         <MoreVertical className="h-5 w-5" />
                       </button>
                       {activeMenuId === member.id && (
-                        <div className="absolute bottom-full right-0 mb-2 w-32 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-church-navy/5 z-50">
+                        <div className="absolute bottom-full right-0 mb-2 w-44 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-church-navy/10 z-50 divide-y divide-slate-100">
                           <button 
                             onClick={() => {
                               setSelectedMemberForCard(member);
+                              setCardModalMode('horizontal');
                               setActiveMenuId(null);
                             }}
-                            className="flex w-full items-center px-4 py-3 text-sm font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
+                            className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
                           >
-                            {isNonMemberPosition(member.position) ? 'Credencial' : 'Carteirinha'}
+                            <CreditCard className="h-3.5 w-3.5 text-amber-600" />
+                            <span>Credencial Horizontal</span>
+                          </button>
+                          <button 
+                            onClick={() => {
+                              setSelectedMemberForCard(member);
+                              setCardModalMode('vertical_cracha');
+                              setActiveMenuId(null);
+                            }}
+                            className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
+                          >
+                            <Award className="h-3.5 w-3.5 text-church-gold" />
+                            <span>Crachá Vertical</span>
                           </button>
                           <button 
                             onClick={() => handleOpenEditModal(member)}
-                            className="flex w-full items-center px-4 py-3 text-sm font-bold text-church-navy hover:bg-church-navy/5 transition-colors border-t border-church-gold/5"
+                            className="flex w-full items-center px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
                           >
-                            Editar
+                            Editar Ficha
                           </button>
                           {isAdminOnly && (
                             <button 
@@ -456,7 +490,7 @@ export default function MemberManagement({ role }: MemberManagementProps) {
                                 setMemberToDeleteId(member.id);
                                 setActiveMenuId(null);
                               }}
-                              className="flex w-full items-center px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors border-t border-church-gold/5"
+                              className="flex w-full items-center px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 transition-colors"
                             >
                               Excluir
                             </button>
@@ -514,15 +548,49 @@ export default function MemberManagement({ role }: MemberManagementProps) {
                       className="w-full rounded-xl border border-church-gold/20 px-4 py-3 focus:ring-2 focus:ring-church-gold/20 outline-none"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase text-church-navy/60">CPF</label>
-                    <input 
-                      type="text"
-                      placeholder="000.000.000-00"
-                      value={formData.cpf}
-                      onChange={(e) => setFormData({...formData, cpf: e.target.value})}
-                      className="w-full rounded-xl border border-church-gold/20 px-4 py-3 focus:ring-2 focus:ring-church-gold/20 outline-none"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase text-church-navy/60">CPF</label>
+                      <input 
+                        type="text"
+                        placeholder="000.000.000-00"
+                        value={formData.cpf}
+                        onChange={(e) => setFormData({...formData, cpf: e.target.value})}
+                        className="w-full rounded-xl border border-church-gold/20 px-4 py-3 focus:ring-2 focus:ring-church-gold/20 outline-none"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase text-church-navy/60">RG</label>
+                      <input 
+                        type="text"
+                        placeholder="000000"
+                        value={formData.rg}
+                        onChange={(e) => setFormData({...formData, rg: e.target.value})}
+                        className="w-full rounded-xl border border-church-gold/20 px-4 py-3 focus:ring-2 focus:ring-church-gold/20 outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase text-church-navy/60">Congregação</label>
+                      <input 
+                        type="text"
+                        placeholder="Ex: TENDA DA PROMESSA"
+                        value={formData.congregation}
+                        onChange={(e) => setFormData({...formData, congregation: e.target.value})}
+                        className="w-full rounded-xl border border-church-gold/20 px-4 py-3 focus:ring-2 focus:ring-church-gold/20 outline-none"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase text-church-navy/60">Nº de Registro</label>
+                      <input 
+                        type="text"
+                        placeholder="Ex: 0001"
+                        value={formData.registrationNumber}
+                        onChange={(e) => setFormData({...formData, registrationNumber: e.target.value})}
+                        className="w-full rounded-xl border border-church-gold/20 px-4 py-3 focus:ring-2 focus:ring-church-gold/20 outline-none"
+                      />
+                    </div>
                   </div>
                   <BirthdayPicker 
                     label="Data de Nascimento"
@@ -644,10 +712,17 @@ export default function MemberManagement({ role }: MemberManagementProps) {
           member={selectedMemberForCard}
           onClose={() => setSelectedMemberForCard(null)}
           canUploadPhoto={true}
+          initialMode={cardModalMode}
           onPhotoUpdated={(memberId, newPhotoUrl) => {
             setMembers(prev => prev.map(m => m.id === memberId ? { ...m, photoUrl: newPhotoUrl } : m));
             if (selectedMemberForCard?.id === memberId) {
               setSelectedMemberForCard(prev => prev ? { ...prev, photoUrl: newPhotoUrl } : null);
+            }
+          }}
+          onMemberUpdated={(updated) => {
+            setMembers(prev => prev.map(m => m.id === updated.id ? { ...m, ...updated } : m));
+            if (selectedMemberForCard?.id === updated.id) {
+              setSelectedMemberForCard(prev => prev ? { ...prev, ...updated } : null);
             }
           }}
         />

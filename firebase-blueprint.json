@@ -569,9 +569,57 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["type", "title", "category", "contactName", "contactPhone", "status"]
+    },
+    "MemberBadge": {
+      "title": "Medalha de Discipulado",
+      "description": "Registro de insígnias e medalhas conquistadas pelos membros na sua caminhada cristã",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "badgeId": { "type": "string" },
+        "badgeTitle": { "type": "string" },
+        "badgeDescription": { "type": "string" },
+        "category": { "type": "string", "enum": ["estudo", "leitura_biblica", "evento_culto", "quiz", "especial"] },
+        "icon": { "type": "string" },
+        "points": { "type": "number" },
+        "unlockedAt": { "type": "string", "format": "date-time" },
+        "metadata": { "type": "object" }
+      },
+      "required": ["userId", "badgeId", "badgeTitle", "category", "points"]
+    },
+    "DiscipleshipProgress": {
+      "title": "Progresso de Discipulado do Membro",
+      "description": "Estatísticas, pontos, nível e medalhas acumuladas pelo membro",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "userRole": { "type": "string" },
+        "level": { "type": "number" },
+        "levelTitle": { "type": "string" },
+        "totalXp": { "type": "number" },
+        "badgesCount": { "type": "number" },
+        "studiesCompleted": { "type": "number" },
+        "completedStudyIds": { "type": "array", "items": { "type": "string" } },
+        "bibleDaysCompleted": { "type": "number" },
+        "eventsAttended": { "type": "number" },
+        "attendedEventIds": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "level", "totalXp"]
     }
   },
   "firestore": {
+    "/member_badges/{badgeDocId}": {
+      "schema": "MemberBadge",
+      "description": "Insignias de discipulado conquistadas por membros da igreja"
+    },
+    "/discipleship_progress/{userId}": {
+      "schema": "DiscipleshipProgress",
+      "description": "Progresso, nível e estatísticas de discipulado de cada membro"
+    },
     "/library_books/{bookId}": {
       "schema": "LibraryBook",
       "description": "Catálogo de livros e comentários bíblicos da igreja"

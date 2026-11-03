@@ -25,10 +25,15 @@ import {
   getCurrentDayOfYear, 
   DailyPlan 
 } from '../data/readingPlanData';
+import { recordBibleDayCompleted, BadgeDefinition } from '../lib/discipleshipService';
+import { BadgeCelebrationModal } from './discipleship/BadgeCelebrationModal';
 
 export default function DailyDevotionalPlan() {
   const navigate = useNavigate();
   const user = auth.currentUser;
+
+  // Modal de celebração de medalha
+  const [awardedBadge, setAwardedBadge] = useState<BadgeDefinition | null>(null);
 
   // Dia atual do ano (1-365)
   const todayNum = getCurrentDayOfYear();
@@ -186,6 +191,18 @@ export default function DailyDevotionalPlan() {
       newStreak = streak + 1;
       setStreak(newStreak);
       syncProgressToCloud(updatedDays, newStreak);
+
+      // Conquista de Medalha de Discipulado
+      if (user) {
+        recordBibleDayCompleted(user.uid, selectedDayNum, newStreak, {
+          displayName: user.displayName || user.email?.split('@')[0],
+          photoURL: user.photoURL || undefined
+        }).then((res) => {
+          if (res.newlyAwardedBadges.length > 0) {
+            setAwardedBadge(res.newlyAwardedBadges[0]);
+          }
+        }).catch(console.error);
+      }
 
       showToast(isAuto ? '🎉 Excelente! Leitura diária do plano concluída!' : '🎉 Dia marcado como concluído no plano!');
     } else {
@@ -643,6 +660,12 @@ export default function DailyDevotionalPlan() {
         </div>
 
       </div>
+
+      {/* Modal de celebração de medalha */}
+      <BadgeCelebrationModal
+        badge={awardedBadge}
+        onClose={() => setAwardedBadge(null)}
+      />
     </div>
   );
 }

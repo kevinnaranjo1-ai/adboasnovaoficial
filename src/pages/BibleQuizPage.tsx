@@ -12,6 +12,8 @@ import {
   ChevronRight, Star, RefreshCw, BookmarkCheck, Play, User
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { awardBadgeToMember, BadgeDefinition } from '../lib/discipleshipService';
+import { BadgeCelebrationModal } from '../components/discipleship/BadgeCelebrationModal';
 
 interface Question {
   id: string;
@@ -276,6 +278,7 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
     }
   ]);
   const [savingQuiz, setSavingQuiz] = useState(false);
+  const [awardedBadge, setAwardedBadge] = useState<BadgeDefinition | null>(null);
 
   // Fetch Quizzes from Firestore
   useEffect(() => {
@@ -456,6 +459,15 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
               lastQuizCompletedAt: serverTimestamp()
             });
           }
+
+          // Concede insígnia de Discipulado por Quiz Concluído
+          awardBadgeToMember(user.uid, 'quiz_first_completed', {
+            displayName: user.displayName || user.email?.split('@')[0],
+            photoURL: user.photoURL || undefined,
+            role: role || 'membro'
+          }).then((awarded) => {
+            if (awarded) setAwardedBadge(awarded);
+          }).catch(console.error);
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, 'quiz_responses/leaderboard');
         }
@@ -592,6 +604,15 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
           lastQuizCompletedAt: serverTimestamp()
         });
       }
+
+      // Concede insígnia de memorização de versículo
+      awardBadgeToMember(user.uid, 'quiz_verse_memorized', {
+        displayName: user.displayName || user.email?.split('@')[0],
+        photoURL: user.photoURL || undefined,
+        role: role || 'membro'
+      }).then((awarded) => {
+        if (awarded) setAwardedBadge(awarded);
+      }).catch(console.error);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'quiz_leaderboard/memorize');
     }
@@ -1566,6 +1587,12 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Modal de Celebração de Conquista */}
+      <BadgeCelebrationModal
+        badge={awardedBadge}
+        onClose={() => setAwardedBadge(null)}
+      />
     </div>
   );
 }

@@ -16,14 +16,31 @@ const DEFAULT_VAPID_PUBLIC_KEY =
 
 // Permite usar o backend em execução atual ou o servidor no Render com fallback
 export function getPushServerBaseUrl(): string {
-  // Se estivermos rodando no mesmo servidor Express (porta 3000 ou produção unificada), usa rota relativa
   if (typeof window !== 'undefined') {
-    // Se a aplicação estiver hospedada no mesmo domínio do servidor Express com /api/health
-    if (window.location.hostname.includes('adboasnovaoficial.onrender.com') || window.location.port === '3000') {
+    // Se o app estiver aberto em qualquer host onde o backend express está servindo ou proxying
+    if (
+      window.location.hostname.includes('onrender.com') ||
+      window.location.port === '3000' ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1'
+    ) {
       return '';
     }
   }
   return 'https://adboasnovaoficial.onrender.com';
+}
+
+/**
+ * Acorda o servidor no Render caso esteja no modo "Sleep" (Free Tier)
+ */
+export async function pingPushServer(): Promise<boolean> {
+  try {
+    const baseUrl = getPushServerBaseUrl();
+    const res = await fetch(`${baseUrl}/api/health`, { method: 'GET' });
+    return res.ok;
+  } catch (e) {
+    return false;
+  }
 }
 
 /**

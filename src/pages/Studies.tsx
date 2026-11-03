@@ -14,6 +14,8 @@ import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { createStudyNotification } from '../lib/notifications';
 import { jsPDF } from 'jspdf';
+import { recordStudyCompleted, BadgeDefinition } from '../lib/discipleshipService';
+import { BadgeCelebrationModal } from '../components/discipleship/BadgeCelebrationModal';
 
 interface Study {
   id: string;
@@ -51,6 +53,43 @@ export default function Studies({ role }: { role: string | null }) {
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [selectedStudy, setSelectedStudy] = useState<Study | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [awardedBadge, setAwardedBadge] = useState<BadgeDefinition | null>(null);
+  const [completedStudyIds, setCompletedStudyIds] = useState<string[]>([]);
+
+  // Carrega estudos já concluídos pelo membro
+  useEffect(() => {
+    if (!user) return;
+    const unsub = doc(db, 'discipleship_progress', user.uid);
+    import('firebase/firestore').then(({ onSnapshot }) => {
+      return onSnapshot(unsub, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (Array.isArray(data.completedStudyIds)) {
+            setCompletedStudyIds(data.completedStudyIds);
+          }
+        }
+      });
+    });
+  }, [user]);
+
+  const handleMarkStudyComplete = async (studyId: string) => {
+    if (!user || completedStudyIds.includes(studyId)) return;
+    try {
+      const res = await recordStudyCompleted(user.uid, studyId, {
+        displayName: user.displayName || user.email?.split('@')[0],
+        photoURL: user.photoURL || undefined,
+        role: role || 'membro'
+      });
+      setCompletedStudyIds(prev => [...prev, studyId]);
+      if (res.newlyAwardedBadges.length > 0) {
+        setAwardedBadge(res.newlyAwardedBadges[0]);
+      }
+      setSuccessMessage('Estudo concluído! Você ganhou +25 XP de Discipulado.');
+      setTimeout(() => setSuccessMessage(null), 4000);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   // Form states
   const [formTitle, setFormTitle] = useState<string>('');
@@ -650,7 +689,7 @@ export default function Studies({ role }: { role: string | null }) {
               </div>
 
               {/* Footer actions */}
-              <div className="bg-church-cream/30 border-t border-church-gold/10 px-6 py-4 shrink-0 flex items-center justify-between">
+              <div className="bg-church-cream/30 border-t border-church-gold/10 px-6 py-4 shrink-0 flex flex-wrap items-center justify-between gap-3">
                 <button
                   onClick={() => setSelectedStudy(null)}
                   className="rounded-2xl bg-gray-100 hover:bg-gray-200 py-3 px-5 text-xs font-bold text-gray-700 transition-colors cursor-pointer"
@@ -658,13 +697,30 @@ export default function Studies({ role }: { role: string | null }) {
                   Fechar Leitura
                 </button>
 
-                <button
-                  onClick={(e) => handleDownloadPDF(selectedStudy, e)}
-                  className="rounded-2xl bg-church-gold hover:bg-church-gold/90 text-church-navy py-3 px-5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-md"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Baixar Apostila (PDF)</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {user && (
+                    <button
+                      onClick={() => handleMarkStudyComplete(selectedStudy.id)}
+                      disabled={completedStudyIds.includes(selectedStudy.id)}
+                      className={`rounded-2xl py-3 px-4 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer ${
+                        completedStudyIds.includes(selectedStudy.id)
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>{completedStudyIds.includes(selectedStudy.id) ? 'Estudo Concluído ✓' : 'Marcar Lição como Concluída (+25 XP)'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    onClick={(e) => handleDownloadPDF(selectedStudy, e)}
+                    className="rounded-2xl bg-church-gold hover:bg-church-gold/90 text-church-navy py-3 px-5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-md"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Baixar (PDF)</span>
+                  </button>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -904,6 +960,12 @@ export default function Studies({ role }: { role: string | null }) {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Modal de celebração de medalha */}
+      <BadgeCelebrationModal
+        badge={awardedBadge}
+        onClose={() => setAwardedBadge(null)}
+      />
     </div>
   );
 }

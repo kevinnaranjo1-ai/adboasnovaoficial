@@ -25,3 +25,17 @@ export function isNonMemberPosition(position?: string | null, role?: string | nu
 export function getCardTitle(position?: string | null, role?: string | null): string {
   return isNonMemberPosition(position, role) ? 'Credencial' : 'Carteira de Membro';
 }
+
+/**
+ * Retorna true se a pessoa possui um cargo ou função específica na igreja
+ * (apto para crachá de identificação de evento/portaria)
+ */
+export function hasChurchPosition(position?: string | null, role?: string | null): boolean {
+  if (!position && !role) return false;
+  if (isNonMemberPosition(position, role)) return true;
+  const p = (position || '').trim().toLowerCase();
+  const r = (role || '').trim().toLowerCase();
+  const validRoles = ['pastor', 'pastora', 'leader', 'lider', 'obreiro', 'presbítero', 'presbitero', 'missionário', 'missionaria', 'missionario', 'diácono', 'diacono', 'diaconisa', 'evangelista', 'secretária', 'secretaria', 'tesoureira', 'tesoureiro', 'porteiro zelador', 'portaria', 'apoio', 'mídia social', 'midia', 'louvor', 'musico'];
+  return validRoles.some(vr => p.includes(vr) || r.includes(vr));
+}
+

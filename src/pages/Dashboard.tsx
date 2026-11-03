@@ -13,6 +13,7 @@ import VerseOfTheDay from '../components/VerseOfTheDay';
 import ChurchAddressMap from '../components/ChurchAddressMap';
 import PixContributionCard from '../components/PixContributionCard';
 import AnnouncementBanner from '../components/AnnouncementBanner';
+import DiscipleshipDashboardWidget from '../components/discipleship/DiscipleshipDashboardWidget';
 import { isNonMemberPosition, getCardTitle } from '../lib/utils';
 
 const getRoleLabel = (r: string | null) => {
@@ -509,6 +510,14 @@ export default function Dashboard({ role }: DashboardProps) {
       {/* Devocional do Dia */}
       <VerseOfTheDay />
 
+      {/* Widget de Medalhas de Discipulado & Nível Espiritual */}
+      {user && (
+        <DiscipleshipDashboardWidget 
+          userId={user.uid} 
+          userName={user.displayName || user.email?.split('@')[0]} 
+        />
+      )}
+
       {/* Card Compacto: Próximos Eventos */}
       <section className="rounded-2xl border border-church-gold/20 bg-white shadow-sm p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between border-b border-church-gold/15 pb-3">
@@ -986,6 +995,9 @@ export default function Dashboard({ role }: DashboardProps) {
           canUploadPhoto={true}
           onPhotoUpdated={(memberId, newPhoto) => {
             setUserMemberPhoto(newPhoto);
+          }}
+          onMemberUpdated={(updated) => {
+            if (updated.photoUrl) setUserMemberPhoto(updated.photoUrl);
           }}
         />
       )}

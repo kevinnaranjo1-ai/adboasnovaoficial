@@ -5,7 +5,7 @@ import {
   Heart, BookOpen, FileText, Hammer, 
   Calendar, X, Camera, Download, Share2, Check, User, Music, Instagram, ClipboardList,
   Smartphone, Share, Plus, MoreVertical, Youtube, Baby, Store, RefreshCw, Brain, Sparkles, Wrench,
-  Library, HeartHandshake
+  Library, HeartHandshake, Award, Hash, CreditCard
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Logo from '../Logo';
@@ -141,6 +141,7 @@ export default function AdminSidebar({ role, onClose }: SidebarProps) {
     { icon: Camera, label: 'Galeria de Fotos', path: '/admin/galeria', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: User, label: 'Meu Perfil', path: '/perfil', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: BookOpen, label: 'Bíblia Sagrada', path: '/biblia', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
+    { icon: Award, label: 'Medalhas de Discipulado', path: '/discipulado', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: Brain, label: 'Quiz Bíblico & Ranking', path: '/quiz', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: Music, label: 'Harpa Cristã', path: '/harpa', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: Youtube, label: 'Vídeos e Transmissões', path: '/videos', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
@@ -151,6 +152,8 @@ export default function AdminSidebar({ role, onClose }: SidebarProps) {
     { icon: Shield, label: 'Painel Admin', path: '/admin', roles: ['admin', 'pastor', 'pastora', 'secretária'] },
     { icon: DollarSign, label: 'Financeiro', path: '/admin/financeiro', roles: ['admin', 'pastor', 'pastora', 'tesoureira'] },
     { icon: Users, label: 'Membros', path: '/admin/membros', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
+    { icon: Hash, label: 'Controle de Registros', path: '/admin/registros', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
+    { icon: FileText, label: 'Carta de Recomendação', path: '/admin/cartas', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: Users, label: 'Visitantes', path: '/admin/visitantes', roles: ['admin', 'pastor', 'pastora', 'leader', 'diácono', 'obreiro', 'secretária', 'apoio', 'porteiro zelador'] },
     { icon: ClipboardList, label: 'Visitas & Cultos Realizados', path: '/admin/visitas-cultos', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: Baby, label: 'Apresentação Crianças', path: '/admin/apresentacao-criancas', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social'] },

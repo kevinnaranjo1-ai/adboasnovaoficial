@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Calendar as CalendarIcon, Plus, ChevronLeft, ChevronRight, Clock, MapPin, XCircle, Trash2, Loader2, Info, Share2, BellRing, User, Mic } from 'lucide-react';
+import { Calendar as CalendarIcon, Plus, ChevronLeft, ChevronRight, Clock, MapPin, XCircle, Trash2, Loader2, Info, Share2, BellRing, User, Mic, CheckCircle2, Image as ImageIcon } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, Timestamp } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'motion/react';
@@ -9,6 +9,9 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import BirthdayPicker from '../../components/BirthdayPicker';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
 import { scheduleLocalEventReminders, scheduleSingleEventReminder, createEventNotification } from '../../lib/notifications';
+import { recordEventAttendance, BadgeDefinition } from '../../lib/discipleshipService';
+import { BadgeCelebrationModal } from '../../components/discipleship/BadgeCelebrationModal';
+import EventImageShareModal, { CalendarEventData } from '../../components/EventImageShareModal';
 
 interface Event {
   id: string;
@@ -35,6 +38,44 @@ export default function CalendarPage({ role }: CalendarPageProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [eventToDeleteId, setEventToDeleteId] = useState<string | null>(null);
+  const [awardedBadge, setAwardedBadge] = useState<BadgeDefinition | null>(null);
+  const [attendedEventIds, setAttendedEventIds] = useState<string[]>([]);
+  const [checkInToast, setCheckInToast] = useState<string | null>(null);
+  const [shareEvent, setShareEvent] = useState<CalendarEventData | null>(null);
+  const [isNewlyCreatedEvent, setIsNewlyCreatedEvent] = useState(false);
+
+  // Carrega eventos já confirmados pelo membro
+  useEffect(() => {
+    if (!user) return;
+    const unsub = onSnapshot(doc(db, 'discipleship_progress', user.uid), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.attendedEventIds)) {
+          setAttendedEventIds(data.attendedEventIds);
+        }
+      }
+    });
+    return () => unsub();
+  }, [user]);
+
+  const handleEventCheckIn = async (eventId: string) => {
+    if (!user || attendedEventIds.includes(eventId)) return;
+    try {
+      const res = await recordEventAttendance(user.uid, eventId, {
+        displayName: user.displayName || user.email?.split('@')[0],
+        photoURL: user.photoURL || undefined,
+        role: role || 'membro'
+      });
+      setAttendedEventIds(prev => [...prev, eventId]);
+      if (res.newlyAwardedBadges.length > 0) {
+        setAwardedBadge(res.newlyAwardedBadges[0]);
+      }
+      setCheckInToast('Presença confirmada no culto! +30 XP de Discipulado.');
+      setTimeout(() => setCheckInToast(null), 4000);
+    } catch (err) {
+      console.error(err);
+    }
+  };
   
   const isPastorAdmin = useMemo(() => {
     return (role && ['admin', 'pastor', 'pastora'].includes(role)) || 
@@ -90,6 +131,18 @@ export default function CalendarPage({ role }: CalendarPageProps) {
       createEventNotification(formData.title, formattedDateStr, formData.time, formData.location).catch(err => {
         console.warn('Erro ao enviar notificação do evento:', err);
       });
+
+      // Preparar e abrir modal de imagem/compartilhamento do evento criado
+      const createdEventData: CalendarEventData = {
+        title: formData.title,
+        date: eventDate,
+        time: formData.time,
+        location: formData.location,
+        category: formData.category,
+        description: formData.description,
+        preacher: formData.preacher,
+        worshipLeader: formData.worshipLeader
+      };
       
       setIsModalOpen(false);
       setFormData({
@@ -102,6 +155,10 @@ export default function CalendarPage({ role }: CalendarPageProps) {
         preacher: '',
         worshipLeader: ''
       });
+
+      // Abre automaticamente o modal de flyer/imagem para copiar ou compartilhar
+      setShareEvent(createdEventData);
+      setIsNewlyCreatedEvent(true);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'events');
     }
@@ -301,6 +358,21 @@ export default function CalendarPage({ role }: CalendarPageProps) {
                             <p className="text-sm text-church-navy/50 line-clamp-2 mt-2">{event.description}</p>
                           )}
                           <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-church-navy/5 mt-3">
+                            {user && (
+                              <button
+                                onClick={() => handleEventCheckIn(event.id)}
+                                disabled={attendedEventIds.includes(event.id)}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                                  attendedEventIds.includes(event.id)
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                    : 'bg-church-navy text-white hover:bg-church-navy/90 shadow-sm'
+                                }`}
+                                title="Confirmar presença neste culto/evento para ganhar insígnias de discipulado"
+                              >
+                                <CheckCircle2 className={`h-3.5 w-3.5 ${attendedEventIds.includes(event.id) ? 'text-emerald-600' : 'text-church-gold'}`} />
+                                <span>{attendedEventIds.includes(event.id) ? 'Presença Confirmada ✓' : 'Estive Presente (+30 XP)'}</span>
+                              </button>
+                            )}
                             <button
                               onClick={() => {
                                 const evDateStr = format(eventDate, 'dd/MM/yyyy');
@@ -310,6 +382,16 @@ export default function CalendarPage({ role }: CalendarPageProps) {
                               title="Agendar alerta no celular ou computador"
                             >
                               <BellRing className="h-3.5 w-3.5 text-amber-600" /> Alerta Push
+                            </button>
+                            <button
+                              onClick={() => {
+                                setShareEvent(event);
+                                setIsNewlyCreatedEvent(false);
+                              }}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 text-xs font-bold transition-all active:scale-95 border border-purple-200 cursor-pointer"
+                              title="Copiar ou compartilhar imagem do convite para WhatsApp ou Instagram"
+                            >
+                              <ImageIcon className="h-3.5 w-3.5 text-purple-600" /> Imagem Convite
                             </button>
                             <button
                               onClick={() => {
@@ -473,6 +555,35 @@ export default function CalendarPage({ role }: CalendarPageProps) {
         }}
         title="Excluir Evento"
         message="Tem certeza que deseja excluir este evento? Esta ação não pode ser desfeita."
+      />
+
+      {/* Toast Feedback de Presença */}
+      <AnimatePresence>
+        {checkInToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 30 }}
+            className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-church-navy text-white px-5 py-3.5 text-xs font-bold shadow-2xl border border-church-gold/30"
+          >
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>{checkInToast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal de celebração de medalha */}
+      <BadgeCelebrationModal
+        badge={awardedBadge}
+        onClose={() => setAwardedBadge(null)}
+      />
+
+      {/* Modal de Imagem / Convite para Copiar ou Compartilhar */}
+      <EventImageShareModal
+        event={shareEvent}
+        isOpen={shareEvent !== null}
+        onClose={() => setShareEvent(null)}
+        isNewlyCreated={isNewlyCreatedEvent}
       />
     </div>
   );

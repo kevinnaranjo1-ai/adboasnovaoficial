@@ -4,6 +4,7 @@ import { doc, getDoc, updateDoc, collection, query, where, getDocs } from 'fireb
 import { updateProfile } from 'firebase/auth';
 import { User as UserIcon, Mail, Shield, Check, Loader2, Save, Calendar, Smartphone, Award, ThumbsUp, IdCard } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Link } from 'react-router-dom';
 import MemberIDCardModal from '../components/MemberIDCardModal';
 import { PushNotificationCard } from '../components/notifications/PushNotificationCard';
 import { isNonMemberPosition } from '../lib/utils';
@@ -265,6 +266,31 @@ export default function Profile() {
             </div>
           </form>
 
+          {/* Medalhas de Discipulado */}
+          <div className="border-t border-church-gold/10 pt-8">
+            <div className="rounded-2xl border border-church-gold/20 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-church-navy text-church-gold flex items-center justify-center shadow-sm shrink-0">
+                  <Award className="w-6 h-6 text-church-gold" />
+                </div>
+                <div>
+                  <h4 className="font-serif font-bold text-church-navy text-base">
+                    Medalhas de Discipulado
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Acompanhe seu nível espiritual, leitura bíblica e frequência aos cultos
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/discipulado"
+                className="px-4 py-2.5 rounded-xl bg-church-navy hover:bg-slate-800 text-church-gold text-xs font-black uppercase tracking-wider text-center shadow-sm transition-all"
+              >
+                Ver Minhas Conquistas
+              </Link>
+            </div>
+          </div>
+
           {/* Notificações no Celular (Push em Segundo Plano) */}
           <div className="border-t border-church-gold/10 pt-8">
             <PushNotificationCard currentUser={user} userRole={userDoc?.role || 'membro'} />
@@ -335,7 +361,11 @@ export default function Profile() {
             phone: memberData?.phone || memberData?.whatsapp || '',
             whatsapp: memberData?.whatsapp || '',
             cpf: memberData?.cpf || '',
+            rg: memberData?.rg || '',
             birthDate: memberData?.birthDate || '',
+            congregation: memberData?.congregation || 'TENDA DA PROMESSA',
+            registrationNumber: memberData?.registrationNumber || '',
+            emissionDate: memberData?.emissionDate || '',
             department: memberData?.department || '',
             position: memberData?.position || getRoleLabel(userDoc?.role || 'membro'),
             role: userDoc?.role,
@@ -349,6 +379,9 @@ export default function Profile() {
           canUploadPhoto={true}
           onPhotoUpdated={(memberId, newPhoto) => {
             setMemberData((prev: any) => prev ? { ...prev, photoUrl: newPhoto } : null);
+          }}
+          onMemberUpdated={(updated) => {
+            setMemberData((prev: any) => ({ ...prev, ...updated }));
           }}
         />
       )}
