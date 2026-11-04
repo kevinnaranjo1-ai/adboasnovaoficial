@@ -376,7 +376,16 @@ export default function Profile() {
             photoUrl: memberData?.photoUrl || user.photoURL || undefined
           }}
           onClose={() => setIsIDCardOpen(false)}
-          canUploadPhoto={true}
+          canUploadPhoto={Boolean(
+            (userDoc?.role && ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'].includes(userDoc.role.toLowerCase())) ||
+            user.email?.toLowerCase() === 'kevinnaranjo1@gmail.com'
+          )}
+          canEdit={Boolean(
+            (userDoc?.role && ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'].includes(userDoc.role.toLowerCase())) ||
+            user.email?.toLowerCase() === 'kevinnaranjo1@gmail.com'
+          )}
+          currentUserRole={userDoc?.role}
+          currentUserEmail={user.email}
           onPhotoUpdated={(memberId, newPhoto) => {
             setMemberData((prev: any) => prev ? { ...prev, photoUrl: newPhoto } : null);
           }}

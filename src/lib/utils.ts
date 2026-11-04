@@ -10,20 +10,37 @@ export function cn(...inputs: ClassValue[]) {
  * diferente de membro comum (ex: Pastor, Pastora, Presbítero, Diácono, Evangelista, etc.)
  */
 export function isNonMemberPosition(position?: string | null, role?: string | null): boolean {
-  if (role && ['pastor', 'admin', 'lider', 'obreiro'].includes(role.trim().toLowerCase())) {
+  const r = (role || '').trim().toLowerCase();
+  if (['pastor', 'pastora', 'admin', 'lider', 'leader', 'obreiro', 'presbítero', 'presbitero', 'diácono', 'diacono', 'diaconisa', 'evangelista', 'missionário', 'missionaria', 'secretária', 'secretaria', 'tesoureira', 'tesoureiro'].includes(r)) {
     return true;
   }
   if (!position) return false;
   const normalized = position.trim().toLowerCase();
-  return normalized !== '' && normalized !== 'membro' && normalized !== 'membro geral';
+  return normalized !== '' && 
+         normalized !== 'membro' && 
+         normalized !== 'membro geral' && 
+         normalized !== 'membro comum' && 
+         normalized !== 'membro da igreja' && 
+         normalized !== 'member';
 }
 
 /**
- * Retorna o título da identificação: 'Credencial' para pastores e demais cargos,
- * ou 'Carteira de Membro' para membros comuns.
+ * Retorna o título da identificação: 'CREDENCIAL' para pastores e demais cargos eclesiásticos,
+ * ou 'CARTÃO DE MEMBRO' para membros comuns.
  */
 export function getCardTitle(position?: string | null, role?: string | null): string {
-  return isNonMemberPosition(position, role) ? 'Credencial' : 'Carteira de Membro';
+  return isNonMemberPosition(position, role) ? 'CREDENCIAL' : 'CARTÃO DE MEMBRO';
+}
+
+/**
+ * Retorna true se o usuário tem permissão para visualizar e acessar Controle de Registros
+ * e Carta de Recomendação (apenas pastores, admin e secretária).
+ */
+export function canAccessRegistrosAndCartas(role?: string | null, email?: string | null): boolean {
+  if (email && email.toLowerCase() === 'kevinnaranjo1@gmail.com') return true;
+  if (!role) return false;
+  const norm = role.trim().toLowerCase();
+  return ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'].includes(norm);
 }
 
 /**
@@ -38,4 +55,5 @@ export function hasChurchPosition(position?: string | null, role?: string | null
   const validRoles = ['pastor', 'pastora', 'leader', 'lider', 'obreiro', 'presbítero', 'presbitero', 'missionário', 'missionaria', 'missionario', 'diácono', 'diacono', 'diaconisa', 'evangelista', 'secretária', 'secretaria', 'tesoureira', 'tesoureiro', 'porteiro zelador', 'portaria', 'apoio', 'mídia social', 'midia', 'louvor', 'musico'];
   return validRoles.some(vr => p.includes(vr) || r.includes(vr));
 }
+
 

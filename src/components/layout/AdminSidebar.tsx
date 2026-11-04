@@ -10,6 +10,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import Logo from '../Logo';
 import { sendSystemNotification } from '../../lib/notifications';
+import { auth } from '../../lib/firebase';
+import { canAccessRegistrosAndCartas } from '../../lib/utils';
 
 interface SidebarProps {
   role: string | null;
@@ -152,8 +154,8 @@ export default function AdminSidebar({ role, onClose }: SidebarProps) {
     { icon: Shield, label: 'Painel Admin', path: '/admin', roles: ['admin', 'pastor', 'pastora', 'secretária'] },
     { icon: DollarSign, label: 'Financeiro', path: '/admin/financeiro', roles: ['admin', 'pastor', 'pastora', 'tesoureira'] },
     { icon: Users, label: 'Membros', path: '/admin/membros', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
-    { icon: Hash, label: 'Controle de Registros', path: '/admin/registros', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
-    { icon: FileText, label: 'Carta de Recomendação', path: '/admin/cartas', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
+    { icon: Hash, label: 'Controle de Registros', path: '/admin/registros', roles: ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'] },
+    { icon: FileText, label: 'Carta de Recomendação', path: '/admin/cartas', roles: ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'] },
     { icon: Users, label: 'Visitantes', path: '/admin/visitantes', roles: ['admin', 'pastor', 'pastora', 'leader', 'diácono', 'obreiro', 'secretária', 'apoio', 'porteiro zelador'] },
     { icon: ClipboardList, label: 'Visitas & Cultos Realizados', path: '/admin/visitas-cultos', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'] },
     { icon: Baby, label: 'Apresentação Crianças', path: '/admin/apresentacao-criancas', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social'] },
@@ -193,7 +195,12 @@ export default function AdminSidebar({ role, onClose }: SidebarProps) {
       </div>
 
       <nav className="flex-1 overflow-y-auto space-y-1 px-4 py-4 min-h-0 scrollbar-thin scrollbar-thumb-white/10">
-        {menuItems.filter(item => item.roles.includes(role || '')).map((item) => {
+        {menuItems.filter(item => {
+          const normRole = (role || '').trim().toLowerCase();
+          const isSuperAdmin = auth.currentUser?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com';
+          if (isSuperAdmin) return true;
+          return item.roles.some(r => r.toLowerCase() === normRole);
+        }).map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <Link

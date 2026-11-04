@@ -42,6 +42,7 @@ import { Loader2, MessageCircle } from 'lucide-react';
 import { requestNotificationPermission, createNewMemberNotification, checkAndSendBirthdayNotifications } from './lib/notifications';
 import { MiniPlayerProvider } from './context/MiniPlayerContext';
 import { GlobalMiniPlayer } from './components/common/GlobalMiniPlayer';
+import { canAccessRegistrosAndCartas } from './lib/utils';
 
 export default function App() {
   const [user, loading] = useAuthState(auth);
@@ -144,6 +145,7 @@ export default function App() {
 
   const isAdmin = userRole && ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social'].includes(userRole.toLowerCase());
   const isPastorAdmin = userRole && ['admin', 'pastor', 'pastora'].includes(userRole.toLowerCase());
+  const canAccessRegistros = canAccessRegistrosAndCartas(userRole, user?.email);
   const showSidebar = userRole && ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'].includes(userRole.toLowerCase());
 
   return (
@@ -261,23 +263,23 @@ export default function App() {
               />
               <Route 
                 path="/admin/registros" 
-                element={user ? <MemberRegistrationsPage role={userRole} /> : <Navigate to="/login" />} 
+                element={user ? (canAccessRegistros ? <MemberRegistrationsPage role={userRole} /> : <Navigate to="/" />) : <Navigate to="/login" />} 
               />
               <Route 
                 path="/registros" 
-                element={user ? <MemberRegistrationsPage role={userRole} /> : <Navigate to="/login" />} 
+                element={user ? (canAccessRegistros ? <MemberRegistrationsPage role={userRole} /> : <Navigate to="/" />) : <Navigate to="/login" />} 
               />
               <Route 
                 path="/admin/cartas" 
-                element={user ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/login" />} 
+                element={user ? (canAccessRegistros ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/" />) : <Navigate to="/login" />} 
               />
               <Route 
                 path="/admin/carta-recomendacao" 
-                element={user ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/login" />} 
+                element={user ? (canAccessRegistros ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/" />) : <Navigate to="/login" />} 
               />
               <Route 
                 path="/carta-recomendacao" 
-                element={user ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/login" />} 
+                element={user ? (canAccessRegistros ? <RecommendationLetterPage role={userRole} /> : <Navigate to="/" />) : <Navigate to="/login" />} 
               />
               <Route 
                 path="/admin/obreiros" 

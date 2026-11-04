@@ -16,7 +16,7 @@ import MemberIDCardModal from '../../components/MemberIDCardModal';
 import SignatureCanvas from '../../components/SignatureCanvas';
 import { createNewMemberNotification } from '../../lib/notifications';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
-import { isNonMemberPosition, hasChurchPosition } from '../../lib/utils';
+import { isNonMemberPosition, hasChurchPosition, canAccessRegistrosAndCartas } from '../../lib/utils';
 
 interface Member {
   id: string;
@@ -81,8 +81,12 @@ export default function MemberManagement({ role }: MemberManagementProps) {
            user?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com';
   }, [role, user]);
 
+  const canAccessRegistrations = useMemo(() => {
+    return canAccessRegistrosAndCartas(role, user?.email);
+  }, [role, user]);
+
   const canManageMembers = useMemo(() => {
-    return (role && ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social', 'membro'].includes(role)) || 
+    return (role && ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira'].includes(role.toLowerCase())) || 
            user?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com';
   }, [role, user]);
 
@@ -290,14 +294,16 @@ export default function MemberManagement({ role }: MemberManagementProps) {
           <p className="text-church-navy/60">Gestão e acompanhamento espiritual da membresia</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link 
-            to="/admin/registros"
-            className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900 shadow-xs transition-all hover:bg-amber-100 active:scale-95"
-            title="Área de Controle e Atribuição de Registros de Membros"
-          >
-            <Hash className="h-4 w-4 text-amber-600" /> 
-            <span className="hidden sm:inline">Controle de Registros</span>
-          </Link>
+          {canAccessRegistrations && (
+            <Link 
+              to="/admin/registros"
+              className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900 shadow-xs transition-all hover:bg-amber-100 active:scale-95"
+              title="Área de Controle e Atribuição de Registros de Membros"
+            >
+              <Hash className="h-4 w-4 text-amber-600" /> 
+              <span className="hidden sm:inline">Controle de Registros</span>
+            </Link>
+          )}
           {isPastorAdmin && (
             <button 
               onClick={() => setIsSignatureModalOpen(true)}
@@ -342,7 +348,15 @@ export default function MemberManagement({ role }: MemberManagementProps) {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout">
-            {filteredMembers.map((member) => (
+            {filteredMembers.map((member) => {
+              const isSelf = Boolean(
+                (user?.email && member.email && user.email.toLowerCase() === member.email.toLowerCase()) ||
+                (user?.uid && member.id === user.uid)
+              );
+              // A member cannot view another member's card. Only pastors, admin, secretaria, leaders or the member themself can view it.
+              const canViewThisCard = canAccessRegistrations || (canManageMembers && !['membro'].includes((role || '').toLowerCase())) || isSelf;
+
+              return (
               <motion.div
                 key={member.id}
                 layout
@@ -352,11 +366,11 @@ export default function MemberManagement({ role }: MemberManagementProps) {
                 className={`group relative rounded-3xl border border-church-gold/10 bg-white p-6 shadow-sm hover:shadow-md transition-all ${activeMenuId === member.id ? 'z-20' : 'z-0'}`}
               >
                 <div className="flex items-start justify-between">
-                  {canManageMembers ? (
+                  {canViewThisCard ? (
                     <button 
                       onClick={() => setSelectedMemberForCard(member)}
                       className="flex h-14 w-14 items-center justify-center rounded-2xl border border-church-gold/10 bg-church-navy/5 text-church-navy overflow-hidden hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                      title={isNonMemberPosition(member.position) ? "Ver Credencial" : "Ver Carteirinha"}
+                      title={isNonMemberPosition(member.position, (member as any).role) ? "Ver Credencial" : (isSelf ? "Ver Meu Cartão de Membro" : "Ver Cartão de Membro")}
                     >
                       {member.photoUrl ? (
                         <img src={member.photoUrl} alt={member.name} className="h-full w-full object-cover" referrerPolicy="no-referrer" />
@@ -445,44 +459,51 @@ export default function MemberManagement({ role }: MemberManagementProps) {
 
                 <div className="mt-6 flex items-center justify-between border-t border-church-gold/5 pt-4">
                   <span className="text-xs text-church-navy/40">Membro desde {member.createdAt ? format(member.createdAt.toDate(), 'MM/yyyy') : '-'}</span>
-                  {canManageMembers && (
+                  {(canManageMembers || isSelf) && (
                     <div className="relative">
                       <button 
                         onClick={() => setActiveMenuId(activeMenuId === member.id ? null : member.id)}
                         className="rounded-lg p-2 hover:bg-church-navy/5 text-church-navy/40 transition-colors"
+                        title="Opções"
                       >
                         <MoreVertical className="h-5 w-5" />
                       </button>
                       {activeMenuId === member.id && (
-                        <div className="absolute bottom-full right-0 mb-2 w-44 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-church-navy/10 z-50 divide-y divide-slate-100">
-                          <button 
-                            onClick={() => {
-                              setSelectedMemberForCard(member);
-                              setCardModalMode('horizontal');
-                              setActiveMenuId(null);
-                            }}
-                            className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
-                          >
-                            <CreditCard className="h-3.5 w-3.5 text-amber-600" />
-                            <span>Credencial Horizontal</span>
-                          </button>
-                          <button 
-                            onClick={() => {
-                              setSelectedMemberForCard(member);
-                              setCardModalMode('vertical_cracha');
-                              setActiveMenuId(null);
-                            }}
-                            className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
-                          >
-                            <Award className="h-3.5 w-3.5 text-church-gold" />
-                            <span>Crachá Vertical</span>
-                          </button>
-                          <button 
-                            onClick={() => handleOpenEditModal(member)}
-                            className="flex w-full items-center px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
-                          >
-                            Editar Ficha
-                          </button>
+                        <div className="absolute bottom-full right-0 mb-2 w-48 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-church-navy/10 z-50 divide-y divide-slate-100">
+                          {canViewThisCard && (
+                            <>
+                              <button 
+                                onClick={() => {
+                                  setSelectedMemberForCard(member);
+                                  setCardModalMode('horizontal');
+                                  setActiveMenuId(null);
+                                }}
+                                className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
+                              >
+                                <CreditCard className="h-3.5 w-3.5 text-amber-600" />
+                                <span>{isNonMemberPosition(member.position, (member as any).role) ? 'Credencial Horizontal' : (isSelf ? 'Meu Cartão de Membro' : 'Cartão de Membro')}</span>
+                              </button>
+                              <button 
+                                onClick={() => {
+                                  setSelectedMemberForCard(member);
+                                  setCardModalMode('vertical_cracha');
+                                  setActiveMenuId(null);
+                                }}
+                                className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
+                              >
+                                <Award className="h-3.5 w-3.5 text-church-gold" />
+                                <span>{isSelf ? 'Meu Crachá Vertical' : 'Crachá Vertical'}</span>
+                              </button>
+                            </>
+                          )}
+                          {canManageMembers && (
+                            <button 
+                              onClick={() => handleOpenEditModal(member)}
+                              className="flex w-full items-center px-4 py-2.5 text-xs font-bold text-church-navy hover:bg-church-navy/5 transition-colors"
+                            >
+                              Editar Ficha
+                            </button>
+                          )}
                           {isAdminOnly && (
                             <button 
                               onClick={(e) => {
@@ -501,7 +522,8 @@ export default function MemberManagement({ role }: MemberManagementProps) {
                   )}
                 </div>
               </motion.div>
-            ))}
+            );
+            })}
           </AnimatePresence>
         </div>
       )}
@@ -711,7 +733,10 @@ export default function MemberManagement({ role }: MemberManagementProps) {
         <MemberIDCardModal 
           member={selectedMemberForCard}
           onClose={() => setSelectedMemberForCard(null)}
-          canUploadPhoto={true}
+          canUploadPhoto={canAccessRegistrations}
+          canEdit={canAccessRegistrations}
+          currentUserRole={role}
+          currentUserEmail={user?.email}
           initialMode={cardModalMode}
           onPhotoUpdated={(memberId, newPhotoUrl) => {
             setMembers(prev => prev.map(m => m.id === memberId ? { ...m, photoUrl: newPhotoUrl } : m));

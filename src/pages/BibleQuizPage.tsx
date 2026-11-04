@@ -77,13 +77,14 @@ interface BibleQuizPageProps {
   role: string | null;
 }
 
-// Preset Quiz Templates for Leadership Quick Creation
+// Preset Quiz Templates & Biblical Games with Points
 const PRESET_QUIZZES = [
   {
     id: "preset_1",
-    title: "Sermão de Domingo: A Fé que Vence o Medo",
-    theme: "Sermão & Mensagem Pastoral",
-    weekLabel: "Semana Atual",
+    title: "A Fé que Vence o Medo & Fortalece o Coração",
+    theme: "Fé & Confiança em Deus",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 25,
     memoryVerse: {
       reference: "Isaías 41:10",
       text: "Não temas, porque eu sou contigo; não te assombres, porque eu sou o teu Deus; eu te fortaleço, e te ajudo, e te sustento com a destra da minha justiça."
@@ -136,8 +137,9 @@ const PRESET_QUIZZES = [
   {
     id: "preset_2",
     title: "O Fruto do Espírito & Vida Cristã",
-    theme: "Doutrina & Caminhada Cristã",
-    weekLabel: "Estudo da Palavra",
+    theme: "Doutrina & Vida no Espírito",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 25,
     memoryVerse: {
       reference: "Gálatas 5:22-23",
       text: "Mas o fruto do Espírito é: amor, gozo, paz, longanimidade, benignidade, bondade, fé, mansidão, temperança."
@@ -145,7 +147,7 @@ const PRESET_QUIZZES = [
     questions: [
       {
         id: "q1",
-        question: "Em Gálatas 5:22, quantos frutos do Espírito Santo são explicitamente listados?",
+        question: "Em Gálatas 5:22, quantas virtudes do Fruto do Espírito Santo são explicitamente listadas?",
         options: ["7 virtudes", "9 virtudes no fruto", "12 virtudes", "5 virtudes"],
         correctAnswer: 1,
         explanation: "É um único Fruto com 9 manifestações espirituais (Amor, alegria, paz, paciência, amabilidade, bondade, fidelidade, mansidão e domínio próprio).",
@@ -171,14 +173,23 @@ const PRESET_QUIZZES = [
         correctAnswer: 2,
         explanation: "João enfatizou profundamente o amor de Deus em seu Evangelho, Epístolas e Apocalipse.",
         verseRef: "1 João 4:7-8"
+      },
+      {
+        id: "q4",
+        question: "Em 1 Coríntios 13:13, entre a Fé, a Esperança e o Amor, qual Paulo afirma ser o maior de todos?",
+        options: ["A Fé", "A Esperança", "O Amor", "Todos são iguais"],
+        correctAnswer: 2,
+        explanation: "Paulo declara categoricamente: 'Agora, pois, permanecem a fé, a esperança e o amor, estes três; mas o maior destes é o amor' (1 Coríntios 13:13).",
+        verseRef: "1 Coríntios 13:13"
       }
     ]
   },
   {
     id: "preset_3",
-    title: "Parábolas de Jesus & Ensinamentos",
-    theme: "Evangelhos",
-    weekLabel: "Mestres da Bíblia",
+    title: "Parábolas & Ensinamentos de Jesus",
+    theme: "Evangelhos & Ministério de Cristo",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 25,
     memoryVerse: {
       reference: "Salmos 119:105",
       text: "Lâmpada para os meus pés é tua palavra, e luz para o meu caminho."
@@ -217,6 +228,279 @@ const PRESET_QUIZZES = [
         correctAnswer: 1,
         explanation: "Jesus usou o grão de mostarda para ilustrar o crescimento extraordinário do Reino dos Céus (Mateus 13:31-32).",
         verseRef: "Mateus 13:31-32"
+      },
+      {
+        id: "q4",
+        question: "Na parábola do Bom Samaritano, quem prestou socorro e cuidou das feridas do homem caído na estrada?",
+        options: ["O sacerdote", "O levita", "O samaritano misericordioso", "O estalajadeiro sozinho"],
+        correctAnswer: 2,
+        explanation: "O samaritano teve compaixão, cuidou das feridas com azeite e vinho e o levou à hospedaria (Lucas 10:33-34).",
+        verseRef: "Lucas 10:33-34"
+      }
+    ]
+  },
+  {
+    id: "preset_4",
+    title: "Jogo Bíblico: Quem Sou Eu? Enigmas dos Grandes Personagens",
+    theme: "Enigmas & Personagens",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Hebreus 12:1",
+      text: "Portanto nós também, pois que estamos rodeados de uma tão grande nuvem de testemunhas, deixemos todo o embaraço, e o pecado que tão de perto nos rodeia."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Fui engolido por um grande peixe após tentar fugir da ordem de Deus de ir pregar em Nínive. Quem sou eu?",
+        options: ["Elias", "Jonas", "Jeremias", "Naum"],
+        correctAnswer: 1,
+        explanation: "Jonas tentou fugir para Társis, mas após o ventre do peixe foi a Nínive e a cidade inteira se arrependeu (Jonas 1:17).",
+        verseRef: "Jonas 1:17"
+      },
+      {
+        id: "q2",
+        question: "Fui vendido por meus próprios irmãos como escravo por 20 moedas de prata, mas Deus me exaltou a governador de todo o Egito. Quem sou eu?",
+        options: ["Moisés", "Benjamim", "José", "Gideão"],
+        correctAnswer: 2,
+        explanation: "José declarou a seus irmãos: 'Vós bem intentastes mal contra mim; porém Deus o intentou para bem' (Gênesis 50:20).",
+        verseRef: "Gênesis 50:20"
+      },
+      {
+        id: "q3",
+        question: "Era um cobrador de impostos de baixa estatura; subi numa figueira brava (sicômoro) para ver Jesus e recebi a salvação na minha casa. Quem sou eu?",
+        options: ["Bartimeu", "Zaqueu", "Nicodemos", "Cornélio"],
+        correctAnswer: 1,
+        explanation: "Jesus disse: 'Zaqueu, desce depressa, porque hoje me convém pousar em tua casa' (Lucas 19:5).",
+        verseRef: "Lucas 19:5"
+      },
+      {
+        id: "q4",
+        question: "Fui rainha na Pérsia e arrisquei minha vida comparecendo perante o rei sem ser chamada, dizendo 'se perecer, pereci', para livrar o povo judeu do decreto de extermínio. Quem sou eu?",
+        options: ["Rute", "Ester", "Sara", "Vasti"],
+        correctAnswer: 1,
+        explanation: "Ester convocou um jejum de 3 dias e intercedeu bravamente pelo seu povo perante o rei Assuero (Ester 4:16).",
+        verseRef: "Ester 4:16"
+      },
+      {
+        id: "q5",
+        question: "Persegui os cristãos com furor, mas uma luz resplandecente no caminho de Damasco me cegou e Jesus transformou minha vida para ser apóstolo dos gentios. Quem sou eu?",
+        options: ["Estêvão", "Barnabé", "Saulo / Paulo", "Apolo"],
+        correctAnswer: 2,
+        explanation: "Jesus lhe perguntou: 'Saulo, Saulo, por que me persegues?'. Ele se converteu e se tornou o grande apóstolo Paulo (Atos 9:4).",
+        verseRef: "Atos 9:4-6"
+      }
+    ]
+  },
+  {
+    id: "preset_5",
+    title: "Jogo Bíblico: Heróis da Fé & Batalhas Extraordinárias",
+    theme: "Batalhas Bíblicas & Fé",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "1 Samuel 17:47",
+      text: "E saberá toda esta congregação que o Senhor salva, não com espada, nem com lança; porque do Senhor é a guerra, e ele vos entregará na nossa mão."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Quantas pedras lisas o jovem Davi pegou no ribeiro antes de ir ao combate contra o gigante Golias?",
+        options: ["1 pedra", "3 pedras", "5 pedras lisas", "7 pedras"],
+        correctAnswer: 2,
+        explanation: "Davi escolheu 5 pedras lisas do ribeiro e colocou no alforge, mas precisou de apenas uma para derrubar Golias (1 Samuel 17:40).",
+        verseRef: "1 Samuel 17:40"
+      },
+      {
+        id: "q2",
+        question: "Com quantos homens o Senhor ordenou que Gideão enfrentasse o numeroso exército dos midianitas, após a prova de beber água?",
+        options: ["300 homens", "1.000 homens", "10.000 homens", "32.000 homens"],
+        correctAnswer: 0,
+        explanation: "Deus reduziu o exército de 32 mil para apenas 300 homens para que a glória da vitória fosse unicamente do Senhor (Juízes 7:7).",
+        verseRef: "Juízes 7:7"
+      },
+      {
+        id: "q3",
+        question: "Quantas voltas o povo de Israel deu ao redor das muralhas de Jericó no sétimo dia antes de elas desabarem?",
+        options: ["1 volta", "3 voltas", "7 voltas", "12 voltas"],
+        correctAnswer: 2,
+        explanation: "No sétimo dia rodearam a cidade 7 vezes; ao toque prolongado das trombetas e ao clamor do povo, os muros caíram (Josué 6:15-20).",
+        verseRef: "Josué 6:15-20"
+      },
+      {
+        id: "q4",
+        question: "No Monte Carmelo, contra quantos profetas de Baal e de Aserá o profeta Elias clamou até descer fogo do céu do Senhor?",
+        options: ["50 profetas", "100 profetas", "450 profetas de Baal (e 400 de Aserá)", "1.000 profetas"],
+        correctAnswer: 2,
+        explanation: "Elias desafiou os 450 profetas de Baal e o Senhor Deus de Israel respondeu com fogo consumidor sobre o altar (1 Reis 18:19-38).",
+        verseRef: "1 Reis 18:19-38"
+      },
+      {
+        id: "q5",
+        question: "Qual profeta foi levado em espírito a um vale cheio de ossos secos e profetizou até que neles entrou o fôlego de vida formando um grande exército?",
+        options: ["Isaías", "Ezequiel", "Jeremias", "Daniel"],
+        correctAnswer: 1,
+        explanation: "Ezequiel 37 relata a visão grandiosa do vale de ossos secos restaurados pelo poder da Palavra e do Espírito de Deus.",
+        verseRef: "Ezequiel 37:1-10"
+      }
+    ]
+  },
+  {
+    id: "preset_6",
+    title: "Jogo Bíblico: Milagres Extraordinários de Jesus",
+    theme: "Evangelhos & Sinais de Poder",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Lucas 1:37",
+      text: "Porque para Deus nada é impossível."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Onde ocorreu o primeiro milagre registrado de Jesus Cristo, quando transformou a água em vinho?",
+        options: ["Em Cafarnaum", "Em Nazaré", "Nas bodas de Caná da Galileia", "Em Jerusalém"],
+        correctAnswer: 2,
+        explanation: "Jesus manifestou a Sua glória nas bodas de Caná da Galileia a pedido de Maria, transformando a água em vinho excelente (João 2:1-11).",
+        verseRef: "João 2:1-11"
+      },
+      {
+        id: "q2",
+        question: "Há quantos dias Lázaro já estava na sepultura quando Jesus ordenou: 'Lázaro, vem para fora!'?",
+        options: ["1 dia", "2 dias", "3 dias", "4 dias"],
+        correctAnswer: 3,
+        explanation: "Marta alertou que já cheirava mal pois estava no sepulcro há 4 dias, mas Jesus ressuscitou Lázaro para a glória de Deus (João 11:39-44).",
+        verseRef: "João 11:39-44"
+      },
+      {
+        id: "q3",
+        question: "Na primeira multiplicação dos pães para 5.000 homens, o que um jovem ofereceu aos discípulos de Jesus?",
+        options: ["5 pães de cevada e 2 peixes", "7 pães e alguns peixinhos", "10 pães e 3 peixes", "3 pães e 1 peixe"],
+        correctAnswer: 0,
+        explanation: "Com 5 pães de cevada e 2 peixes oferecidos com desprendimento, Jesus alimentou a multidão e sobraram 12 cestos cheios (João 6:9-13).",
+        verseRef: "João 6:9-13"
+      },
+      {
+        id: "q4",
+        question: "Dos 10 leprosos que foram limpos e curados por Jesus a caminho do sacerdote, quantos voltaram para Lhe agradecer e dar glória a Deus?",
+        options: ["Todos os 10", "Apenas 1 (um samaritano)", "5 leprosos", "Nenhum"],
+        correctAnswer: 1,
+        explanation: "Jesus perguntou: 'Não foram dez os limpos? E onde estão os nove?'. Apenas um estrangeiro voltou dando glória a Deus em alta voz (Lucas 17:15-18).",
+        verseRef: "Lucas 17:15-18"
+      },
+      {
+        id: "q5",
+        question: "O que Jesus disse para repreender o vento e acalmar a tempestade furiosa no Mar da Galileia?",
+        options: ["'Não temais, sou Eu'", "'Cala-te, aquieta-te!'", "'Vento, retrocede!'", "'Orai e vigiai'"],
+        correctAnswer: 1,
+        explanation: "Jesus levantou-se, repreendeu o vento e disse ao mar: 'Cala-te, aquieta-te!'. E o vento aquietou e houve grande bonança (Marcos 4:39).",
+        verseRef: "Marcos 4:39"
+      }
+    ]
+  },
+  {
+    id: "preset_7",
+    title: "Jogo Bíblico: Grandes Mulheres de Fé & Virtude",
+    theme: "Mulheres Virtuosas",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Provérbios 31:30",
+      text: "Enganosa é a beleza e vã a formosura, mas a mulher que teme ao Senhor, essa sim será louvada."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Qual jovem moabita demonstrou lealdade inabalável a sua sogra Noemi, dizendo: 'O teu povo é o meu povo e o teu Deus é o meu Deus'?",
+        options: ["Orfa", "Rute", "Miriã", "Débora"],
+        correctAnswer: 1,
+        explanation: "Rute permaneceu fiel a Noemi e ao Senhor, tornando-se bisavó do rei Davi e antepassada de Jesus (Rute 1:16).",
+        verseRef: "Rute 1:16"
+      },
+      {
+        id: "q2",
+        question: "Quem foi a juíza e profetisa que liderou Israel com coragem e foi à batalha ao lado de Baraque contra o exército de Sísera?",
+        options: ["Débora", "Abigail", "Hulda", "Raabe"],
+        correctAnswer: 0,
+        explanation: "Débora julgava Israel debaixo de uma palmeira e liderou o povo à vitória com fé e coragem (Juízes 4:4-9).",
+        verseRef: "Juízes 4:4-9"
+      },
+      {
+        id: "q3",
+        question: "Qual mulher orou no templo de Siló com choro e aflição de alma pedindo um filho ao Senhor e gerou o profeta Samuel?",
+        options: ["Penina", "Isabel", "Ana", "Raquel"],
+        correctAnswer: 2,
+        explanation: "Ana derramava sua alma perante o Senhor e consagrou seu filho Samuel ao serviço da casa de Deus (1 Samuel 1:13-20).",
+        verseRef: "1 Samuel 1:13-20"
+      },
+      {
+        id: "q4",
+        question: "Quem acolheu e escondeu os dois espias de Israel em Jericó pela fé, amarrando um cordão escarlate na janela para salvar sua família?",
+        options: ["Raabe", "Lídia", "Marta", "Safira"],
+        correctAnswer: 0,
+        explanation: "Raabe creu no Deus de Israel e sua casa foi salva; ela é citada com honra na galeria dos heróis da fé (Hebreus 11:31).",
+        verseRef: "Hebreus 11:31"
+      },
+      {
+        id: "q5",
+        question: "Qual mulher de Filipos, vendedora de tecidos de púrpura, teve o coração aberto pelo Senhor para acolher a pregação de Paulo e seus companheiros?",
+        options: ["Priscila", "Febe", "Lídia", "Dorcas"],
+        correctAnswer: 2,
+        explanation: "Lídia creu, foi batizada com toda a sua família e hospedou com hospitalidade os apóstolos em sua casa (Atos 16:14-15).",
+        verseRef: "Atos 16:14-15"
+      }
+    ]
+  },
+  {
+    id: "preset_8",
+    title: "Jogo Bíblico: Sabedoria, Provérbios & Salmos",
+    theme: "Sabedoria Prática & Louvor",
+    weekLabel: "100 Pontos",
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Provérbios 9:10",
+      text: "O temor do Senhor é o princípio da sabedoria, e o conhecimento do Santo a prudência."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Qual rei de Israel, quando o Senhor lhe disse 'Pede o que queres que eu te dê', pediu um coração sábio e prudente para conduzir o povo?",
+        options: ["Davi", "Salomão", "Roboão", "Josafá"],
+        correctAnswer: 1,
+        explanation: "Deus se agradou da oração de Salomão e lhe deu sabedoria inigualável, além de riquezas e honra (1 Reis 3:5-13).",
+        verseRef: "1 Reis 3:5-13"
+      },
+      {
+        id: "q2",
+        question: "Segundo Provérbios 15:1, como a resposta branda age diante do furor?",
+        options: ["Acende a contenda", "Desvia o furor", "Gera rancor", "Não faz diferença"],
+        correctAnswer: 1,
+        explanation: "'A resposta branda desvia o furor, mas a palavra dura suscita a ira' (Provérbios 15:1).",
+        verseRef: "Provérbios 15:1"
+      },
+      {
+        id: "q3",
+        question: "Quantos capítulos tem o livro dos Salmos, sendo o Salmo 119 o mais longo e o Salmo 117 o menor de toda a Bíblia?",
+        options: ["100 Salmos", "120 Salmos", "150 Salmos", "200 Salmos"],
+        correctAnswer: 2,
+        explanation: "O livro dos Salmos contém 150 salmos de adoração, petição e louvor inspirados pelo Espírito Santo.",
+        verseRef: "Salmo 150:6"
+      },
+      {
+        id: "q4",
+        question: "De acordo com o Salmo 23, onde o Bom Pastor prepara uma mesa farta para os Seus servos?",
+        options: ["No cimo dos montes", "No palácio real", "Na presença dos meus inimigos", "No templo de ouro"],
+        correctAnswer: 2,
+        explanation: "'Preparas uma mesa perante mim na presença dos meus inimigos; unges a minha cabeça com óleo, o meu cálice transborda' (Salmo 23:5).",
+        verseRef: "Salmo 23:5"
+      },
+      {
+        id: "q5",
+        question: "Segundo Provérbios 3:5-6, em quem devemos confiar com todo o nosso coração sem nos apoiar no nosso próprio entendimento?",
+        options: ["Nos homens", "No Senhor Deus", "Na força humana", "Nas riquezas"],
+        correctAnswer: 1,
+        explanation: "'Confia no Senhor de todo o teu coração, e não te estribes no teu próprio entendimento. Reconhece-o em todos os teus caminhos, e ele endireitará as tuas veredas' (Provérbios 3:5-6).",
+        verseRef: "Provérbios 3:5-6"
       }
     ]
   }
@@ -720,7 +1004,7 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
             }`}
           >
             <Layers className="h-4 w-4 text-blue-400" />
-            Quizzes Anteriores
+            Jogos Bíblicos & Arquivo
           </button>
         </div>
       </div>
@@ -1329,57 +1613,131 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
         </div>
       )}
 
-      {/* TAB 4: ARCHIVE */}
+      {/* TAB 4: ARCHIVE & JOGOS BÍBLICOS COM PONTOS */}
       {activeTab === 'archive' && (
-        <div className="max-w-4xl mx-auto space-y-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-church-navy mb-4">
-              Arquivo de Quizzes Bíblicos
-            </h2>
-            <p className="text-xs text-slate-500 mb-6">
-              Pratique e teste seu conhecimento a qualquer momento jogando quizzes anteriores.
-            </p>
+        <div className="max-w-5xl mx-auto space-y-6">
+          {/* Header Info Card */}
+          <div className="bg-gradient-to-r from-church-navy via-slate-900 to-indigo-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+            <div className="absolute -right-8 -bottom-8 opacity-10 pointer-events-none">
+              <Trophy className="w-56 h-56" />
+            </div>
+            <div className="relative z-10 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30 mb-3">
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                Desafios Bíblicos com Pontuação
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl font-black text-white">
+                Jogos Bíblicos com Pontos
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+                Escolha qualquer um dos jogos bíblicos abaixo para testar seu conhecimento das Escrituras. Cada acerto soma de <strong>20 a 25 pontos</strong> diretamente para o seu perfil e para o <strong>Ranking Geral da Igreja</strong>!
+              </p>
+            </div>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {quizzes.length === 0 ? (
-                PRESET_QUIZZES.map((preset, idx) => (
-                  <div key={idx} className="p-5 rounded-2xl border border-slate-200 bg-slate-50 flex justify-between items-center">
+          {/* Quizzes Criados pela Liderança (se houver) */}
+          {quizzes.length > 0 && (
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-serif text-lg sm:text-xl font-bold text-church-navy">
+                    Quizzes Semanais da Congregação
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Perguntas cadastradas pela liderança da Assembleia de Deus Boas Novas
+                  </p>
+                </div>
+                <span className="text-xs font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-xl">
+                  {quizzes.length} disponível(is)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {quizzes.map((quiz) => (
+                  <div key={quiz.id} className="p-5 rounded-2xl border border-slate-200 bg-white hover:border-indigo-300 shadow-xs flex justify-between items-center transition-all">
                     <div>
                       <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-                        {preset.weekLabel}
-                      </span>
-                      <h4 className="font-bold text-slate-800 text-sm mt-1">{preset.title}</h4>
-                      <p className="text-xs text-slate-500">{preset.questions.length} perguntas</p>
-                    </div>
-
-                    <button
-                      onClick={() => { setActiveQuiz(preset as Quiz); setActiveTab('quiz'); }}
-                      className="p-2.5 rounded-xl bg-church-navy text-white hover:bg-slate-800 transition-all cursor-pointer"
-                    >
-                      <Play className="h-4 w-4 fill-white" />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                quizzes.map((quiz) => (
-                  <div key={quiz.id} className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs flex justify-between items-center">
-                    <div>
-                      <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-                        {quiz.weekLabel}
+                        {quiz.weekLabel} • {quiz.theme}
                       </span>
                       <h4 className="font-bold text-slate-800 text-sm mt-1">{quiz.title}</h4>
-                      <p className="text-xs text-slate-500">{quiz.questions.length} perguntas • {quiz.theme}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {quiz.questions.length} perguntas • Até {quiz.questions.length * (quiz.pointsPerQuestion || 10)} pontos
+                      </p>
                     </div>
 
                     <button
                       onClick={() => { setActiveQuiz(quiz); setActiveTab('quiz'); }}
-                      className="p-2.5 rounded-xl bg-church-navy text-white hover:bg-slate-800 transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-church-navy text-white hover:bg-slate-800 text-xs font-bold transition-all cursor-pointer shrink-0 ml-3 shadow-sm active:scale-95"
                     >
-                      <Play className="h-4 w-4 fill-white" />
+                      <Play className="h-3.5 w-3.5 fill-white" />
+                      <span>Jogar</span>
                     </button>
                   </div>
-                ))
-              )}
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Jogos Bíblicos Temáticos Permanentes */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-serif text-lg sm:text-xl font-bold text-church-navy">
+                  Biblioteca de Jogos Bíblicos & Enigmas
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Jogos temáticos completos com explicações, versículos e pontuação oficial de até 100 pontos
+                </p>
+              </div>
+              <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-xl">
+                {PRESET_QUIZZES.length} Jogos Prontos
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {PRESET_QUIZZES.map((preset, idx) => {
+                const totalPoints = preset.questions.length * (preset.pointsPerQuestion || 20);
+                return (
+                  <div 
+                    key={preset.id || idx} 
+                    className="p-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white hover:border-amber-400 hover:shadow-md transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[10px] font-bold text-church-navy bg-slate-200/70 px-2.5 py-0.5 rounded-full">
+                          {preset.theme}
+                        </span>
+                        <span className="text-[10px] font-black text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <Award className="h-3 w-3 text-amber-600" />
+                          {totalPoints} Pontos
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-snug">
+                        {preset.title}
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
+                        <span>{preset.questions.length} perguntas</span>
+                        <span>•</span>
+                        <span className="text-slate-600 italic">{preset.memoryVerse.reference}</span>
+                      </p>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+                        <Check className="h-3.5 w-3.5" />
+                        +{preset.pointsPerQuestion} pts por acerto
+                      </span>
+                      <button
+                        onClick={() => { setActiveQuiz(preset as Quiz); setActiveTab('quiz'); }}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-church-navy to-indigo-900 hover:from-slate-900 hover:to-indigo-950 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-white" />
+                        <span>Jogar Agora</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

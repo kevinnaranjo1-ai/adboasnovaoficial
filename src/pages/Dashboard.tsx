@@ -992,7 +992,16 @@ export default function Dashboard({ role }: DashboardProps) {
         <MemberIDCardModal 
           member={{ ...loggedInMember, photoUrl: userMemberPhoto || loggedInMember.photoUrl }}
           onClose={() => setIsIDCardOpen(false)}
-          canUploadPhoto={true}
+          canUploadPhoto={Boolean(
+            (role && ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'].includes(role.toLowerCase())) ||
+            user?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com'
+          )}
+          canEdit={Boolean(
+            (role && ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'].includes(role.toLowerCase())) ||
+            user?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com'
+          )}
+          currentUserRole={role}
+          currentUserEmail={user?.email}
           onPhotoUpdated={(memberId, newPhoto) => {
             setUserMemberPhoto(newPhoto);
           }}

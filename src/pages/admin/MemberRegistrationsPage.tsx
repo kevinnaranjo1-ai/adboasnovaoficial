@@ -6,15 +6,21 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, writeBatch } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { db, auth, handleFirestoreError, OperationType } from '../../lib/firebase';
 import MemberIDCardModal, { Member } from '../../components/MemberIDCardModal';
-import { hasChurchPosition } from '../../lib/utils';
+import { hasChurchPosition, canAccessRegistrosAndCartas } from '../../lib/utils';
+import { Navigate } from 'react-router-dom';
 
 interface MemberRegistrationsPageProps {
   role: string | null;
 }
 
 export default function MemberRegistrationsPage({ role }: MemberRegistrationsPageProps) {
+  const isAuthorized = canAccessRegistrosAndCartas(role, auth.currentUser?.email);
+  if (!isAuthorized) {
+    return <Navigate to="/" replace />;
+  }
+
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -529,6 +535,9 @@ export default function MemberRegistrationsPage({ role }: MemberRegistrationsPag
           member={selectedMember}
           onClose={() => setSelectedMember(null)}
           canUploadPhoto={true}
+          canEdit={true}
+          currentUserRole={role}
+          currentUserEmail={auth.currentUser?.email}
           initialMode={modalMode}
           initialEditMode={modalInitialEdit}
           onPhotoUpdated={(memberId, newPhoto) => {

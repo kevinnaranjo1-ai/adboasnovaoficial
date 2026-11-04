@@ -6,12 +6,14 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, query, orderBy, onSnapshot, doc, getDoc, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { db, auth, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import Logo from '../../components/Logo';
+import { canAccessRegistrosAndCartas } from '../../lib/utils';
+import { Navigate } from 'react-router-dom';
 
 interface MemberOption {
   id: string;
@@ -29,6 +31,11 @@ interface RecommendationLetterPageProps {
 }
 
 export default function RecommendationLetterPage({ role }: RecommendationLetterPageProps) {
+  const isAuthorized = canAccessRegistrosAndCartas(role, auth.currentUser?.email);
+  if (!isAuthorized) {
+    return <Navigate to="/" replace />;
+  }
+
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');

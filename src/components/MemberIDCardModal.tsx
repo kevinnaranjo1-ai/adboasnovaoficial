@@ -2,16 +2,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, Camera, Check, AlertCircle,
   Shield, Download, Edit3, Save, ChevronDown, ChevronUp,
-  CreditCard, Award
+  CreditCard, Award, ShieldAlert
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { format } from 'date-fns';
 import Logo from './Logo';
-import { hasChurchPosition } from '../lib/utils';
+import { hasChurchPosition, isNonMemberPosition } from '../lib/utils';
 
 export interface Member {
   id: string;
@@ -46,6 +46,9 @@ interface MemberIDCardModalProps {
   onMemberUpdated?: (updatedMember: Member) => void;
   initialMode?: 'horizontal' | 'vertical_cracha';
   initialEditMode?: boolean;
+  canEdit?: boolean;
+  currentUserRole?: string | null;
+  currentUserEmail?: string | null;
 }
 
 export default function MemberIDCardModal({ 
@@ -55,9 +58,27 @@ export default function MemberIDCardModal({
   onPhotoUpdated,
   onMemberUpdated,
   initialMode = 'horizontal',
-  initialEditMode = false
+  initialEditMode = false,
+  canEdit,
+  currentUserRole,
+  currentUserEmail
 }: MemberIDCardModalProps) {
   const isOfficer = hasChurchPosition(member.position, member.role);
+  const currentEmail = currentUserEmail || auth.currentUser?.email;
+  const currentUid = auth.currentUser?.uid;
+
+  const isSelf = Boolean(
+    (currentEmail && member.email && currentEmail.toLowerCase() === member.email.toLowerCase()) ||
+    (currentUid && member.id === currentUid)
+  );
+
+  const isManager = Boolean(
+    (currentUserRole && ['admin', 'pastor', 'pastora', 'secretária', 'secretaria'].includes(currentUserRole.toLowerCase())) ||
+    currentEmail?.toLowerCase() === 'kevinnaranjo1@gmail.com'
+  );
+
+  const canViewCard = isManager || isSelf;
+  const canEditCard = canEdit !== undefined ? canEdit : isManager;
 
   const [cardMode, setCardMode] = useState<'horizontal' | 'vertical_cracha'>(initialMode);
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(member.photoUrl);
@@ -66,20 +87,20 @@ export default function MemberIDCardModal({
   const [successMsg, setSuccessMsg] = useState(false);
   const [savingData, setSavingData] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
-  const [isEditingData, setIsEditingData] = useState(initialEditMode);
+  const [isEditingData, setIsEditingData] = useState(canEditCard ? initialEditMode : false);
   const [activeTab, setActiveTab] = useState<'both' | 'front' | 'back'>('both');
   const [pastorSignature, setPastorSignature] = useState<string | null>('/pastor_signature.jpg');
 
   // Form states initialized with member data
-  const [cardName, setCardName] = useState<string>(member.name || 'LUIZ FARIAS DA SILVA');
+  const [cardName, setCardName] = useState<string>(member.name || '');
   const [cardCpf, setCardCpf] = useState<string>(member.cpf || '459.417.342-04');
   const [cardRg, setCardRg] = useState<string>(member.rg || '153258');
   const [cardBirthDate, setCardBirthDate] = useState<string>(member.birthDate || '1974-04-30');
   const [cardCongregation, setCardCongregation] = useState<string>(member.congregation || 'TENDA DA PROMESSA');
   const [cardPosition, setCardPosition] = useState<string>(
-    member.position && member.position !== 'Membro' 
+    member.position 
       ? member.position.toUpperCase() 
-      : (isOfficer ? 'OBREIRO' : 'PASTOR VICE PRESIDENTE')
+      : (member.role && member.role.toLowerCase() !== 'membro' ? member.role.toUpperCase() : 'MEMBRO')
   );
   const [cardRegistration, setCardRegistration] = useState<string>(
     member.registrationNumber || member.id?.substring(0, 4)?.toUpperCase() || '0001'
@@ -109,11 +130,10 @@ export default function MemberIDCardModal({
       setCardRg(member.rg || '153258');
       setCardBirthDate(member.birthDate || '1974-04-30');
       setCardCongregation(member.congregation || 'TENDA DA PROMESSA');
-      setCardPosition(
-        member.position && member.position !== 'Membro' 
-          ? member.position.toUpperCase() 
-          : (hasChurchPosition(member.position, member.role) ? 'OBREIRO' : 'PASTOR VICE PRESIDENTE')
-      );
+      const resolvedPos = member.position
+        ? member.position.toUpperCase()
+        : (member.role && member.role.toLowerCase() !== 'membro' ? member.role.toUpperCase() : 'MEMBRO');
+      setCardPosition(resolvedPos);
       setCardRegistration(
         member.registrationNumber || member.id?.substring(0, 4)?.toUpperCase() || '0001'
       );
@@ -121,6 +141,10 @@ export default function MemberIDCardModal({
       setPhotoUrl(member.photoUrl);
     }
   }, [member]);
+
+  // Determine whether card is for a leadership cargo (Credencial) or standard church member (Cartão de Membro)
+  const isNonMember = isNonMemberPosition(cardPosition || member?.position, member?.role);
+  const cardDocTitle = isNonMember ? 'CREDENCIAL' : 'CARTÃO DE MEMBRO';
 
   // Responsive scaling calculations for mobile screens:
   // On mobile screens, modal padding gives available width of approximately screenWidth - 32px
@@ -256,6 +280,11 @@ export default function MemberIDCardModal({
   };
 
   const handleSaveCardData = async () => {
+    if (!canEditCard) {
+      setErrorMsg('Apenas pastores, secretária e administração podem alterar dados da credencial ou cartão.');
+      return;
+    }
+
     if (!member?.id) {
       setErrorMsg('Erro: Identificação do membro não encontrada.');
       return;
@@ -323,10 +352,12 @@ export default function MemberIDCardModal({
     clone.style.display = 'flex';
     clone.style.opacity = '1';
 
-    // Remove any transform scaling on all child elements
+    // Remove any transform scaling on child elements
     clone.querySelectorAll('*').forEach((el) => {
       const htmlEl = el as HTMLElement;
-      if (htmlEl.style.transform) htmlEl.style.transform = 'none';
+      if (htmlEl.style.transform && htmlEl.style.transform.includes('scale')) {
+        htmlEl.style.transform = 'none';
+      }
     });
 
     document.body.appendChild(clone);
@@ -398,7 +429,7 @@ export default function MemberIDCardModal({
       pdf.setFontSize(9);
       pdf.setTextColor(70, 70, 70);
       pdf.text('CNPJ: 14.707.887/0001-67 • Fazenda Rio Grande - PR', 105, 23, { align: 'center' });
-      pdf.text('CREDENCIAL OFICIAL EM FORMATO HORIZONTAL', 105, 28, { align: 'center' });
+      pdf.text(isNonMember ? 'CREDENCIAL OFICIAL EM FORMATO HORIZONTAL' : 'CARTÃO DE MEMBRO EM FORMATO HORIZONTAL', 105, 28, { align: 'center' });
 
       const cardWidthmm = 90;
       const cardHeightmm = 58;
@@ -415,7 +446,7 @@ export default function MemberIDCardModal({
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(8);
       pdf.setTextColor(26, 54, 93);
-      pdf.text('--- FRENTE DA CREDENCIAL ---', 105, yFront + cardHeightmm + 5, { align: 'center' });
+      pdf.text(isNonMember ? '--- FRENTE DA CREDENCIAL ---' : '--- FRENTE DO CARTÃO DE MEMBRO ---', 105, yFront + cardHeightmm + 5, { align: 'center' });
 
       // Back
       const yBack = yFront + cardHeightmm + 12;
@@ -428,7 +459,7 @@ export default function MemberIDCardModal({
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(8);
       pdf.setTextColor(100, 100, 100);
-      pdf.text('--- VERSO DA CREDENCIAL ---', 105, yBack + cardHeightmm + 5, { align: 'center' });
+      pdf.text(isNonMember ? '--- VERSO DA CREDENCIAL ---' : '--- VERSO DO CARTÃO DE MEMBRO ---', 105, yBack + cardHeightmm + 5, { align: 'center' });
 
       pdf.setLineDashPattern([], 0);
 
@@ -450,7 +481,7 @@ export default function MemberIDCardModal({
         '1. Imprima este documento em escala 100% ("Tamanho Real" / Sem Ajustar à Página).',
         '2. Utilize papel fotográfico ou couchê gramatura 180g a 240g para máxima nitidez.',
         '3. Recorte os dois retângulos exatamente pelas linhas tracejadas guia.',
-        '4. Junte o verso ao verso e insira dentro do plástico de crachá/credencial horizontal (66x99mm ou 73x100mm).',
+        `4. Junte o verso ao verso e insira dentro do plástico de ${isNonMember ? 'crachá/credencial' : 'crachá/cartão de membro'} horizontal (66x99mm ou 73x100mm).`,
         '5. Passe na laminadora térmica para plastificação permanente.'
       ];
 
@@ -470,7 +501,8 @@ export default function MemberIDCardModal({
         { align: 'center' }
       );
 
-      const fileName = `credencial_${cardName.toLowerCase().replace(/\s+/g, '_')}_horizontal.pdf`;
+      const filePrefix = isNonMember ? 'credencial' : 'cartao_membro';
+      const fileName = `${filePrefix}_${cardName.toLowerCase().replace(/\s+/g, '_')}_horizontal.pdf`;
       pdf.save(fileName);
     } catch (err: any) {
       console.error('Error generating PDF:', err);
@@ -568,6 +600,30 @@ export default function MemberIDCardModal({
     }
   };
 
+  if (!canViewCard) {
+    return (
+      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-red-200 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto shadow-inner">
+            <ShieldAlert className="h-8 w-8" />
+          </div>
+          <div>
+            <h3 className="font-serif text-xl font-black text-slate-900">Acesso Restrito</h3>
+            <p className="text-xs text-slate-600 mt-2 leading-relaxed font-medium">
+              Por motivos de privacidade e conformidade interna, membros da igreja só podem visualizar o seu próprio cartão de membro ou crachá. A consulta aos documentos de outros membros é permitida exclusivamente para pastores, administração e secretaria.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-full py-3 rounded-xl bg-church-navy hover:bg-slate-800 text-white text-xs font-bold transition-all cursor-pointer shadow-md active:scale-95"
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md">
       <motion.div
@@ -585,7 +641,7 @@ export default function MemberIDCardModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-serif text-base sm:text-lg font-black tracking-wide text-white">
-                  {cardMode === 'vertical_cracha' ? 'Crachá Vertical de Identificação' : 'Credencial Oficial Horizontal'}
+                  {cardMode === 'vertical_cracha' ? 'Crachá Vertical de Identificação' : (isNonMember ? 'Credencial Oficial Horizontal' : 'Cartão de Membro Horizontal')}
                 </h3>
                 <span className="hidden sm:inline px-2 py-0.5 rounded-md bg-blue-950/80 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-400/40">
                   CNPJ 14.707.887/0001-67
@@ -621,7 +677,7 @@ export default function MemberIDCardModal({
                 }`}
               >
                 <CreditCard className="h-4 w-4 text-amber-400" />
-                <span>Credencial Horizontal</span>
+                <span>{isNonMember ? 'Credencial Horizontal' : 'Cartão de Membro'}</span>
               </button>
               
               <button
@@ -677,20 +733,22 @@ export default function MemberIDCardModal({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setIsEditingData(!isEditingData)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer shadow-xs active:scale-95 ${
-                  isEditingData
-                    ? 'bg-amber-600 text-white ring-2 ring-amber-400'
-                    : 'bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950'
-                }`}
-                title="Editar dados da credencial e crachá"
-              >
-                <Edit3 className={`h-4 w-4 ${isEditingData ? 'text-white' : 'text-amber-700'}`} />
-                <span>{isEditingData ? 'Ocultar Edição' : 'Editar Dados'}</span>
-                {isEditingData ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </button>
+              {canEditCard && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingData(!isEditingData)}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer shadow-xs active:scale-95 ${
+                    isEditingData
+                      ? 'bg-amber-600 text-white ring-2 ring-amber-400'
+                      : 'bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950'
+                  }`}
+                  title="Editar dados da credencial e crachá"
+                >
+                  <Edit3 className={`h-4 w-4 ${isEditingData ? 'text-white' : 'text-amber-700'}`} />
+                  <span>{isEditingData ? 'Ocultar Edição' : 'Editar Dados'}</span>
+                  {isEditingData ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </button>
+              )}
             </div>
           </div>
 
@@ -718,7 +776,7 @@ export default function MemberIDCardModal({
                   </div>
                   <div>
                     <h4 className="text-sm font-black uppercase text-amber-950 tracking-wider">
-                      Editor de Dados • Credencial & Crachá
+                      Editor de Dados • {isNonMember ? 'Credencial' : 'Cartão de Membro'} & Crachá
                     </h4>
                     <p className="text-[11px] text-amber-800 font-medium">
                       As alterações atualizam a pré-visualização em tempo real e podem ser salvas no cadastro oficial.
@@ -934,7 +992,7 @@ export default function MemberIDCardModal({
               >
                 <div className="flex items-center gap-2 mb-1.5 text-center">
                   <span className="text-[11px] font-black uppercase text-church-navy tracking-wider">
-                    Frente Oficial da Credencial (Horizontal)
+                    {isNonMember ? 'Frente Oficial da Credencial (Horizontal)' : 'Frente Oficial do Cartão de Membro (Horizontal)'}
                   </span>
                   {horizontalScale < 1 && (
                     <span className="text-[9.5px] bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded font-bold border border-blue-200">
@@ -1066,13 +1124,13 @@ export default function MemberIDCardModal({
                     </div>
                   </div>
 
-                  {/* Main Title: CREDENCIAL (Compact with clear breathing room) */}
+                  {/* Main Title: CREDENCIAL / CARTÃO DE MEMBRO */}
                   <div style={{ textAlign: 'right', marginTop: '-1px', marginBottom: '4px', position: 'relative', zIndex: 2 }}>
                     <span 
                       style={{
-                        fontSize: '25px',
+                        fontSize: isNonMember ? '25px' : '20px',
                         fontWeight: 950,
-                        letterSpacing: '0.12em',
+                        letterSpacing: isNonMember ? '0.12em' : '0.06em',
                         fontFamily: 'sans-serif',
                         color: '#ffffff',
                         textShadow: '2px 2px 4px #0a192f, -1.5px -1.5px 0 #0a192f, 1.5px -1.5px 0 #0a192f, -1.5px 1.5px 0 #0a192f, 0 3px 6px rgba(0,0,0,0.5)',
@@ -1080,7 +1138,7 @@ export default function MemberIDCardModal({
                         display: 'inline-block'
                       }}
                     >
-                      CREDENCIAL
+                      {cardDocTitle}
                     </span>
                   </div>
 
@@ -1367,7 +1425,7 @@ export default function MemberIDCardModal({
               >
                 <div className="flex items-center gap-2 mb-1.5 text-center">
                   <span className="text-[11px] font-black uppercase text-church-navy tracking-wider">
-                    Verso Oficial da Credencial (Horizontal)
+                    {isNonMember ? 'Verso Oficial da Credencial (Horizontal)' : 'Verso Oficial do Cartão de Membro (Horizontal)'}
                   </span>
                   {horizontalScale < 1 && (
                     <span className="text-[9.5px] bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded font-bold border border-blue-200">
@@ -1413,21 +1471,19 @@ export default function MemberIDCardModal({
                   <div 
                     style={{
                       position: 'absolute',
-                      top: '15px',
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      opacity: 0.15,
+                      inset: 0,
+                      opacity: 0.12,
                       pointerEvents: 'none',
                       display: 'flex',
-                      flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'center'
+                      justifyContent: 'center',
+                      zIndex: 1
                     }}
                   >
                     <img 
                       src="/logo.png" 
                       alt="" 
-                      style={{ width: '200px', height: '200px', objectFit: 'contain' }} 
+                      style={{ width: '180px', height: '180px', objectFit: 'contain' }} 
                     />
                   </div>
 
@@ -1446,27 +1502,35 @@ export default function MemberIDCardModal({
                   </div>
 
                   {/* NOME Box on Verso */}
-                  <div style={{ position: 'relative', zIndex: 2, marginTop: '2px' }}>
-                    <span style={{ fontSize: '10.5px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', marginBottom: '2px', textAlign: 'center' }}>
+                  <div style={{ position: 'relative', zIndex: 2, marginTop: '2px', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', lineHeight: '14px', marginBottom: '3px', textAlign: 'center' }}>
                       NOME:
                     </span>
                     <div 
                       style={{
                         backgroundColor: '#ffffff',
-                        borderRadius: '8px',
+                        borderRadius: '7px',
                         border: '1.5px solid #93c5fd',
-                        padding: '5px 12px',
+                        height: '28px',
+                        lineHeight: '25px',
+                        padding: '0 12px',
+                        boxSizing: 'border-box',
                         boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                        textAlign: 'center'
+                        textAlign: 'center',
+                        overflow: 'hidden'
                       }}
                     >
                       <span 
                         style={{
                           color: '#0f172a',
                           fontWeight: 900,
-                          fontSize: cardName.length > 25 ? '13px' : '15px',
+                          fontSize: cardName.length > 25 ? '12.5px' : '14px',
                           letterSpacing: '0.02em',
-                          textTransform: 'uppercase'
+                          textTransform: 'uppercase',
+                          lineHeight: '25px',
+                          display: 'inline-block',
+                          verticalAlign: 'middle',
+                          whiteSpace: 'nowrap'
                         }}
                       >
                         {cardName}
@@ -1474,128 +1538,157 @@ export default function MemberIDCardModal({
                     </div>
                   </div>
 
-                  {/* 2x2 Grid of Rounded White Boxes (C.P.F., R.G., DATA NASC., EMISSÃO) */}
-                  <div 
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '8px 16px',
-                      position: 'relative',
-                      zIndex: 2,
-                      marginTop: '4px'
-                    }}
-                  >
-                    {/* Box 1: C.P.F. */}
-                    <div>
-                      <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', marginBottom: '1px', textAlign: 'center' }}>
-                        C.P.F.:
-                      </span>
-                      <div 
-                        style={{
-                          backgroundColor: '#ffffff',
-                          borderRadius: '8px',
-                          border: '1.5px solid #93c5fd',
-                          padding: '6px 8px',
-                          textAlign: 'center',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-                        }}
-                      >
-                        <span 
+                  {/* 2x2 Rows of Rounded White Boxes (C.P.F., R.G., DATA NASC., EMISSÃO) using Flexbox for 100% html2canvas reliability */}
+                  <div style={{ position: 'relative', zIndex: 2, marginTop: '2px' }}>
+                    {/* Row 1: C.P.F. and R.G. */}
+                    <div style={{ display: 'flex', gap: '14px', marginBottom: '7px' }}>
+                      {/* Box 1: C.P.F. */}
+                      <div style={{ flex: 1 }}>
+                        <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', lineHeight: '14px', marginBottom: '3px', textAlign: 'center' }}>
+                          C.P.F.:
+                        </span>
+                        <div 
                           style={{
-                            color: '#0f172a',
-                            fontWeight: 900,
-                            fontSize: '13.5px',
-                            fontFamily: 'monospace',
-                            letterSpacing: '0.04em'
+                            backgroundColor: '#ffffff',
+                            borderRadius: '7px',
+                            border: '1.5px solid #93c5fd',
+                            height: '28px',
+                            lineHeight: '25px',
+                            padding: '0 8px',
+                            textAlign: 'center',
+                            boxSizing: 'border-box',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                            overflow: 'hidden'
                           }}
                         >
-                          {cardCpf}
+                          <span 
+                            style={{
+                              color: '#0f172a',
+                              fontWeight: 900,
+                              fontSize: '13px',
+                              fontFamily: 'monospace',
+                              letterSpacing: '0.04em',
+                              lineHeight: '25px',
+                              display: 'inline-block',
+                              verticalAlign: 'middle',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {cardCpf}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Box 2: R.G. */}
+                      <div style={{ flex: 1 }}>
+                        <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', lineHeight: '14px', marginBottom: '3px', textAlign: 'center' }}>
+                          R.G.:
                         </span>
+                        <div 
+                          style={{
+                            backgroundColor: '#ffffff',
+                            borderRadius: '7px',
+                            border: '1.5px solid #93c5fd',
+                            height: '28px',
+                            lineHeight: '25px',
+                            padding: '0 8px',
+                            textAlign: 'center',
+                            boxSizing: 'border-box',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                            overflow: 'hidden'
+                          }}
+                        >
+                          <span 
+                            style={{
+                              color: '#0f172a',
+                              fontWeight: 900,
+                              fontSize: '13px',
+                              fontFamily: 'monospace',
+                              letterSpacing: '0.04em',
+                              lineHeight: '25px',
+                              display: 'inline-block',
+                              verticalAlign: 'middle',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {cardRg}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Box 2: R.G. */}
-                    <div>
-                      <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', marginBottom: '1px', textAlign: 'center' }}>
-                        R.G.:
-                      </span>
-                      <div 
-                        style={{
-                          backgroundColor: '#ffffff',
-                          borderRadius: '8px',
-                          border: '1.5px solid #93c5fd',
-                          padding: '6px 8px',
-                          textAlign: 'center',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-                        }}
-                      >
-                        <span 
+                    {/* Row 2: DATA NASC. and EMISSÃO */}
+                    <div style={{ display: 'flex', gap: '14px', marginBottom: '4px' }}>
+                      {/* Box 3: DATA NASC. */}
+                      <div style={{ flex: 1 }}>
+                        <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', lineHeight: '14px', marginBottom: '3px', textAlign: 'center' }}>
+                          DATA NASC.:
+                        </span>
+                        <div 
                           style={{
-                            color: '#0f172a',
-                            fontWeight: 900,
-                            fontSize: '13.5px',
-                            fontFamily: 'monospace',
-                            letterSpacing: '0.04em'
+                            backgroundColor: '#ffffff',
+                            borderRadius: '7px',
+                            border: '1.5px solid #93c5fd',
+                            height: '28px',
+                            lineHeight: '25px',
+                            padding: '0 8px',
+                            textAlign: 'center',
+                            boxSizing: 'border-box',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                            overflow: 'hidden'
                           }}
                         >
-                          {cardRg}
-                        </span>
+                          <span 
+                            style={{
+                              color: '#0f172a',
+                              fontWeight: 900,
+                              fontSize: '13px',
+                              letterSpacing: '0.04em',
+                              lineHeight: '25px',
+                              display: 'inline-block',
+                              verticalAlign: 'middle',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {formatDateString(cardBirthDate)}
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Box 3: DATA NASC. */}
-                    <div>
-                      <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', marginBottom: '1px', textAlign: 'center' }}>
-                        DATA NASC.:
-                      </span>
-                      <div 
-                        style={{
-                          backgroundColor: '#ffffff',
-                          borderRadius: '8px',
-                          border: '1.5px solid #93c5fd',
-                          padding: '6px 8px',
-                          textAlign: 'center',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-                        }}
-                      >
-                        <span 
+                      {/* Box 4: EMISSÃO */}
+                      <div style={{ flex: 1 }}>
+                        <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', lineHeight: '14px', marginBottom: '3px', textAlign: 'center' }}>
+                          EMISSÃO:
+                        </span>
+                        <div 
                           style={{
-                            color: '#0f172a',
-                            fontWeight: 900,
-                            fontSize: '13.5px',
-                            letterSpacing: '0.04em'
+                            backgroundColor: '#ffffff',
+                            borderRadius: '7px',
+                            border: '1.5px solid #93c5fd',
+                            height: '28px',
+                            lineHeight: '25px',
+                            padding: '0 8px',
+                            textAlign: 'center',
+                            boxSizing: 'border-box',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                            overflow: 'hidden'
                           }}
                         >
-                          {formatDateString(cardBirthDate)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Box 4: EMISSÃO */}
-                    <div>
-                      <span style={{ fontSize: '10px', fontWeight: 900, color: '#1e3a8a', letterSpacing: '0.04em', display: 'block', marginBottom: '1px', textAlign: 'center' }}>
-                        EMISSÃO:
-                      </span>
-                      <div 
-                        style={{
-                          backgroundColor: '#ffffff',
-                          borderRadius: '8px',
-                          border: '1.5px solid #93c5fd',
-                          padding: '6px 8px',
-                          textAlign: 'center',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-                        }}
-                      >
-                        <span 
-                          style={{
-                            color: '#0f172a',
-                            fontWeight: 900,
-                            fontSize: '13.5px',
-                            letterSpacing: '0.04em'
-                          }}
-                        >
-                          {cardEmissionDate}
-                        </span>
+                          <span 
+                            style={{
+                              color: '#0f172a',
+                              fontWeight: 900,
+                              fontSize: '13px',
+                              letterSpacing: '0.04em',
+                              lineHeight: '25px',
+                              display: 'inline-block',
+                              verticalAlign: 'middle',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {cardEmissionDate}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1964,7 +2057,7 @@ export default function MemberIDCardModal({
                 ) : (
                   <>
                     <Download className="h-4 w-4 text-amber-400" />
-                    <span>Baixar PDF Credencial Horizontal</span>
+                    <span>{isNonMember ? 'Baixar PDF Credencial Horizontal' : 'Baixar PDF Cartão de Membro'}</span>
                   </>
                 )}
               </button>
