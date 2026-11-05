@@ -3,13 +3,14 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { 
   collection, query, orderBy, onSnapshot, doc, setDoc, updateDoc, 
-  serverTimestamp, addDoc, deleteDoc, getDoc, limit 
+  serverTimestamp, addDoc, deleteDoc, getDoc, limit, where 
 } from 'firebase/firestore';
 import { 
   Brain, Trophy, Award, Flame, Sparkles, CheckCircle2, XCircle, 
   BookOpen, HelpCircle, Plus, Trash2, Edit3, RotateCcw, 
   Check, Medal, ArrowRight, Eye, Clock, Share2, Layers, 
-  ChevronRight, Star, RefreshCw, BookmarkCheck, Play, User
+  ChevronRight, Star, RefreshCw, BookmarkCheck, Play, User,
+  ShieldAlert, Search, Filter, Info
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { awardBadgeToMember, BadgeDefinition } from '../lib/discipleshipService';
@@ -34,13 +35,14 @@ interface Quiz {
   title: string;
   theme: string;
   weekLabel: string;
+  difficulty?: 'fácil' | 'médio' | 'difícil';
   sermonDate?: string;
   memoryVerse?: MemoryVerse;
   questions: Question[];
   pointsPerQuestion: number;
-  isActive: boolean;
-  createdById: string;
-  createdByName: string;
+  isActive?: boolean;
+  createdById?: string;
+  createdByName?: string;
   createdAt?: any;
 }
 
@@ -57,6 +59,12 @@ interface QuizResponse {
   timeTakenSeconds: number;
   answers: number[];
   completedAt?: any;
+  isFirstAttempt?: boolean;
+  firstAttemptScore?: number;
+  lastPracticeScore?: number;
+  lastPracticeCorrect?: number;
+  lastPracticeAt?: any;
+  attemptsCount?: number;
 }
 
 interface LeaderboardEntry {
@@ -78,12 +86,13 @@ interface BibleQuizPageProps {
 }
 
 // Preset Quiz Templates & Biblical Games with Points
-const PRESET_QUIZZES = [
+const PRESET_QUIZZES: Quiz[] = [
   {
     id: "preset_1",
     title: "A Fé que Vence o Medo & Fortalece o Coração",
     theme: "Fé & Confiança em Deus",
     weekLabel: "100 Pontos",
+    difficulty: "médio",
     pointsPerQuestion: 25,
     memoryVerse: {
       reference: "Isaías 41:10",
@@ -139,6 +148,7 @@ const PRESET_QUIZZES = [
     title: "O Fruto do Espírito & Vida Cristã",
     theme: "Doutrina & Vida no Espírito",
     weekLabel: "100 Pontos",
+    difficulty: "fácil",
     pointsPerQuestion: 25,
     memoryVerse: {
       reference: "Gálatas 5:22-23",
@@ -350,6 +360,7 @@ const PRESET_QUIZZES = [
     title: "Jogo Bíblico: Milagres Extraordinários de Jesus",
     theme: "Evangelhos & Sinais de Poder",
     weekLabel: "100 Pontos",
+    difficulty: "fácil",
     pointsPerQuestion: 20,
     memoryVerse: {
       reference: "Lucas 1:37",
@@ -503,6 +514,394 @@ const PRESET_QUIZZES = [
         verseRef: "Provérbios 3:5-6"
       }
     ]
+  },
+  {
+    id: "preset_medio_1",
+    title: "Quiz Bíblico Nível Médio: Antigo Testamento & Reis de Israel",
+    theme: "Antigo Testamento & Reis",
+    weekLabel: "100 Pontos • Nível Médio",
+    difficulty: "médio" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "1 Samuel 17:45",
+      text: "Davi, porém, disse ao filisteu: Tu vens a mim com espada, e com lança, e com escudo; porém eu vou a ti em nome do Senhor dos Exércitos, o Deus dos exércitos de Israel, a quem tens afrontado."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Como se chamava o vale onde o jovem Davi enfrentou e derrotou o gigante Golias com sua funda?",
+        options: ["Vale de Escol", "Vale de Elá (Ela)", "Vale de Josafá", "Vale de Sidim"],
+        correctAnswer: 1,
+        explanation: "1 Samuel 17:2 registra que Saul e os israelitas se acamparam no Vale de Elá e ordenaram a batalha contra os filisteus.",
+        verseRef: "1 Samuel 17:2"
+      },
+      {
+        id: "q2",
+        question: "Qual profeta sucedeu a Elias no ministério profético e lhe pediu uma porção dobrada do seu espírito?",
+        options: ["Jeremias", "Eliseu", "Micaías", "Obadias"],
+        correctAnswer: 1,
+        explanation: "Eliseu pediu porção dobrada do espírito de Elias e testemunhou sua subida ao céu num redemoinho (2 Reis 2:9-11).",
+        verseRef: "2 Reis 2:9-11"
+      },
+      {
+        id: "q3",
+        question: "Qual foi o nome babilônico dado ao jovem Daniel pelo chefe dos oficiais na corte do rei Nabucodonosor?",
+        options: ["Sadraque", "Mesaque", "Abede-Nego", "Beltessazar (Beltsasar)"],
+        correctAnswer: 3,
+        explanation: "Daniel 1:7 relata: 'A Daniel deu o nome de Beltessazar, a Hananias o de Sadraque, a Misael o de Mesaque, e a Azarias o de Abede-Nego'.",
+        verseRef: "Daniel 1:7"
+      },
+      {
+        id: "q4",
+        question: "Qual rei piedoso de Judá mandou construir um famoso túnel de água na rocha para abastecer Jerusalém e resistir ao cerco assírio?",
+        options: ["Rei Josias", "Rei Ezequias", "Rei Asa", "Rei Josafá"],
+        correctAnswer: 1,
+        explanation: "O rei Ezequias tapou a saída superior das águas de Giom e as fez correr subterraneamente para o ocidente da cidade de Davi (2 Crônicas 32:30).",
+        verseRef: "2 Crônicas 32:30"
+      },
+      {
+        id: "q5",
+        question: "Em qual monte sagrado Deus desceu em fogo e fumaça para entregar as tábuas dos Dez Mandamentos a Moisés?",
+        options: ["Monte Carmelo", "Monte Sinai (Horebe)", "Monte Nebo", "Monte das Oliveiras"],
+        correctAnswer: 1,
+        explanation: "O Senhor desceu sobre o Monte Sinai no cume do monte e chamou Moisés para lhe entregar a Santa Lei (Êxodo 19:20).",
+        verseRef: "Êxodo 19:20"
+      }
+    ]
+  },
+  {
+    id: "preset_medio_2",
+    title: "Quiz Bíblico Nível Médio: Atos dos Apóstolos & Igreja Primitiva",
+    theme: "Atos & Avivamento",
+    weekLabel: "100 Pontos • Nível Médio",
+    difficulty: "médio" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Atos 1:8",
+      text: "Mas recebereis a virtude do Espírito Santo, que há de vir sobre vós; e ser-me-eis testemunhas, tanto em Jerusalém como em toda a Judeia e Samaria, e até aos confins da terra."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Qual discípulo foi escolhido em oração para completar o colégio dos doze apóstolos no lugar de Judas Iscariotes?",
+        options: ["Barnabé", "Matias", "Silas", "Justo"],
+        correctAnswer: 1,
+        explanation: "Após orarem ao Senhor que conhece os corações, deitaram sortes e a sorte caiu sobre Matias, que foi contado com os onze apóstolos (Atos 1:24-26).",
+        verseRef: "Atos 1:24-26"
+      },
+      {
+        id: "q2",
+        question: "Em qual famosa cidade grega o apóstolo Paulo discursou aos filósofos no tribunal do Areópago sobre o 'Deus Desconhecido'?",
+        options: ["Corinto", "Éfeso", "Atenas", "Tessalônica"],
+        correctAnswer: 2,
+        explanation: "Em Atenas, Paulo observou o altar ao 'Deus Não Conhecido' e anunciou o Deus Criador que ressuscitou a Cristo dentre os mortos (Atos 17:22-31).",
+        verseRef: "Atos 17:22-31"
+      },
+      {
+        id: "q3",
+        question: "Qual evangelista cheio do Espírito Santo desceu a Samaria e depois foi guiado a batizar um oficial etíope no caminho deserto de Gaza?",
+        options: ["Estêvão", "Filipe", "Timóteo", "Lucas"],
+        correctAnswer: 1,
+        explanation: "O diácono e evangelista Filipe explicou a profecia de Isaías 53 ao eunuco e o batizou nas águas no deserto (Atos 8:26-38).",
+        verseRef: "Atos 8:26-38"
+      },
+      {
+        id: "q4",
+        question: "Qual centurião romano em Cesareia, homem piedoso e temente a Deus com toda a sua casa, recebeu a visita do apóstolo Pedro?",
+        options: ["Júlio", "Cornélio", "Festo", "Pôncio Pilatos"],
+        correctAnswer: 1,
+        explanation: "Cornélio foi o primeiro gentio cuja família inteira recebeu o dom do Espírito Santo enquanto Pedro pregava em sua residência (Atos 10:1-44).",
+        verseRef: "Atos 10:1-44"
+      },
+      {
+        id: "q5",
+        question: "Qual sábio mestre da lei advertiu o Sinédrio judaico: 'se esta obra é de homens, se desfará; mas, se é de Deus, não podereis derrotá-los'?",
+        options: ["Caifás", "Gamaliel", "Anás", "Nicodemos"],
+        correctAnswer: 1,
+        explanation: "O respeitado doutor da lei Gamaliel interveio com discernimento para poupar a vida dos apóstolos em Jerusalém (Atos 5:34-39).",
+        verseRef: "Atos 5:34-39"
+      }
+    ]
+  },
+  {
+    id: "preset_medio_3",
+    title: "Quiz Bíblico Nível Médio: Festas Sagradas & O Tabernáculo",
+    theme: "Símbolos Bíblicos & Aliança",
+    weekLabel: "100 Pontos • Nível Médio",
+    difficulty: "médio" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "1 Coríntios 5:7",
+      text: "Alvejai o velho fermento, para que sejais uma nova massa, assim como sois sem fermento. Porque Cristo, nossa páscoa, foi sacrificado por nós."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Qual festa solene comemorava a libertação de Israel do Egito pelo sangue do cordeiro aspergido nos umbrais das portas?",
+        options: ["Festa dos Tabernáculos", "Páscoa (Pêssach)", "Festa das Trombetas", "Festa de Purim"],
+        correctAnswer: 1,
+        explanation: "A Páscoa memorial apontava profeticamente para o Cordeiro de Deus imaculado que tira o pecado do mundo (Êxodo 12:11-14).",
+        verseRef: "Êxodo 12:11-14"
+      },
+      {
+        id: "q2",
+        question: "Celebrada cinquenta dias após as Primícias, em qual festa o Espírito Santo desceu com poder sobre os 120 discípulos reunidos?",
+        options: ["Festa dos Tabernáculos", "Dia do Perdão (Yom Kippur)", "Pentecostes (Shavuot)", "Festa das Luzes"],
+        correctAnswer: 2,
+        explanation: "'Cumprindo-se o dia de Pentecostes, estavam todos reunidos no mesmo lugar... e todos foram cheios do Espírito Santo' (Atos 2:1-4).",
+        verseRef: "Atos 2:1-4"
+      },
+      {
+        id: "q3",
+        question: "Qual objeto sagrado feito de madeira de acácia e revestido de ouro puro ficava no Santo dos Santos e continha as tábuas da Lei?",
+        options: ["O Candelabro de ouro (Menorá)", "A Arca da Aliança", "O Altar do Incenso", "A Bacia de Cobre"],
+        correctAnswer: 1,
+        explanation: "A Arca continha as tábuas da Lei, a vara de Arão e o vaso com o maná, coberta pelo propiciatório com dois querubins (Hebreus 9:4-5).",
+        verseRef: "Hebreus 9:4-5"
+      },
+      {
+        id: "q4",
+        question: "Quantos pães da proposição eram colocados perante o Senhor toda semana na Mesa de ouro no Lugar Santo?",
+        options: ["7 pães", "10 pães", "12 pães", "24 pães"],
+        correctAnswer: 2,
+        explanation: "Eram 12 pães dispostos em duas fileiras de seis, representando a comunhão e o sustento contínuo das doze tribos perante o Senhor (Levítico 24:5-6).",
+        verseRef: "Levítico 24:5-6"
+      },
+      {
+        id: "q5",
+        question: "Em qual único dia solene do ano o Sumo Sacerdote podia entrar além do véu no Santo dos Santos para fazer expiação pelo povo?",
+        options: ["Na Páscoa", "No Dia da Expiação (Yom Kippur)", "No primeiro dia de cada mês", "No dia de Pentecostes"],
+        correctAnswer: 1,
+        explanation: "No Yom Kippur (10º dia do 7º mês), o Sumo Sacerdote entrava com o sangue sacrificial perante o propiciatório (Levítico 16:29-34).",
+        verseRef: "Levítico 16:29-34"
+      }
+    ]
+  },
+  {
+    id: "preset_dificil_1",
+    title: "Quiz Bíblico Nível Difícil: Enigmas & Profundezas Bíblicas",
+    theme: "Enigmas & Teologia Avançada",
+    weekLabel: "100 Pontos • Nível Difícil",
+    difficulty: "difícil" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Jeremias 33:3",
+      text: "Clama a mim, e responder-te-ei, e anunciar-te-ei coisas grandes e firmes que não sabes."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Qual era o nome do mestre de obras e artífice a quem Deus encheu com o Seu Espírito e sabedoria para confeccionar todo o Tabernáculo e seus utensílios?",
+        options: ["Hur", "Aoliabe", "Bezaleel (filho de Uri)", "Jitro"],
+        correctAnswer: 2,
+        explanation: "Êxodo 31:2-3 declara: 'Eis que chamei por nome a Bezaleel, filho de Uri, da tribo de Judá, e o enchi do Espírito de Deus, de sabedoria e de entendimento'.",
+        verseRef: "Êxodo 31:2-3"
+      },
+      {
+        id: "q2",
+        question: "Como se chamava o filho de Jonatã que era coxo de ambos os pés, a quem Davi honrou assentando-o à mesa real para sempre?",
+        options: ["Isbosete", "Mefibosete (Meribe-Baal)", "Quiliabe", "Adonias"],
+        correctAnswer: 1,
+        explanation: "Davi exerceu bondade por amor a Jonatã e restituiu todas as terras a Mefibosete, que comia continuamente à mesa do rei em Jerusalém (2 Samuel 9:7-13).",
+        verseRef: "2 Samuel 9:7-13"
+      },
+      {
+        id: "q3",
+        question: "Qual rei de Judá foi ferido com lepra na testa no momento em que tentou queimar incenso no templo arrogando para si função exclusiva sacerdotal?",
+        options: ["Rei Acaz", "Rei Manassés", "Rei Uzias (Azarias)", "Rei Jeorão"],
+        correctAnswer: 2,
+        explanation: "O rei Uzias ensoberbeceu-se e entrou no templo; repreendido pelos sacerdotes, a lepra brotou na sua testa e ele viveu numa casa isolada até a morte (2 Crônicas 26:16-21).",
+        verseRef: "2 Crônicas 26:16-21"
+      },
+      {
+        id: "q4",
+        question: "Qual é o único livro em todo o cânon bíblico das Sagradas Escrituras em que a palavra 'Deus' ou 'Senhor' NUNCA aparece expressamente?",
+        options: ["Cântico dos Cânticos", "Lamentações de Jeremias", "Livro de Ester", "Livro de Rute"],
+        correctAnswer: 2,
+        explanation: "No livro de Ester o nome de Deus não aparece diretamente nenhuma vez, porém Sua soberana e invisível providência guia cada desfecho da libertação dos judeus.",
+        verseRef: "Livro de Ester"
+      },
+      {
+        id: "q5",
+        question: "A qual profeta menor o Senhor ordenou casar-se com uma mulher adúltera chamada Gomer, para ilustrar a aliança misericordiosa de Deus com um povo infiel?",
+        options: ["Amós", "Miqueias", "Oseias", "Joel"],
+        correctAnswer: 2,
+        explanation: "Oseias 1:2 relata a comovente ordem profética que retratou o amor leal e perdoador do Senhor para com Israel.",
+        verseRef: "Oseias 1:2"
+      }
+    ]
+  },
+  {
+    id: "preset_dificil_2",
+    title: "Quiz Bíblico Nível Difícil: Cronologia, Números & Curiosidades",
+    theme: "Cronologia & Curiosidades",
+    weekLabel: "100 Pontos • Nível Difícil",
+    difficulty: "difícil" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Salmos 90:12",
+      text: "Ensina-nos a contar os nossos dias, de tal maneira que alcancemos corações sábios."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Quantos anos viveu Matusalém, a pessoa mais longeva de toda a história bíblica, falecendo exatamente no ano do dilúvio?",
+        options: ["930 anos", "950 anos", "969 anos", "999 anos"],
+        correctAnswer: 2,
+        explanation: "Gênesis 5:27 registra: 'E foram todos os dias de Matusalém novecentos e sessenta e nove anos, e morreu'.",
+        verseRef: "Gênesis 5:27"
+      },
+      {
+        id: "q2",
+        question: "O que ocorreu milagrosamente durante a noite com a vara de Arão deixada na Tenda do Testemunho durante a controvérsia do sacerdócio?",
+        options: [
+          "Transformou-se em ouro puro",
+          "Brotou rebentos, floresceu e produziu amêndoas maduras",
+          "Queimou sem se consumir",
+          "Cresceu até tocar o teto da tenda"
+        ],
+        correctAnswer: 1,
+        explanation: "Números 17:8 relata que a vara de Arão para a casa de Levi brotou, produziu gomos, brotou flores e deu amêndoas maduras.",
+        verseRef: "Números 17:8"
+      },
+      {
+        id: "q3",
+        question: "Qual juiz de Israel era canhoto e libertou o povo ao esconder um punhal de dois gumes sob as vestes e derrotar o rei Eglom de Moabe?",
+        options: ["Otniel", "Eúde (filho de Gera)", "Sangar", "Gideão"],
+        correctAnswer: 1,
+        explanation: "Juízes 3:15-21 relata que o Senhor levantou a Eúde, filho de Gera, homem canhoto, que com astúcia e coragem derrotou o opressor Eglom.",
+        verseRef: "Juízes 3:15-21"
+      },
+      {
+        id: "q4",
+        question: "Por quantas moedas de prata o profeta Zacarias profetizou o preço em que o Bom Pastor seria avaliado, exato valor pago a Judas pelo Sinédrio?",
+        options: ["20 moedas", "30 moedas de prata", "50 moedas", "100 moedas"],
+        correctAnswer: 1,
+        explanation: "Zacarias 11:12-13 profetizou: 'Pesaram, pois, por meu salário, trinta moedas de prata... e as arrojei ao oleiro, na casa do Senhor'.",
+        verseRef: "Zacarias 11:12-13"
+      },
+      {
+        id: "q5",
+        question: "Quantos profetas fiéis do Senhor o copeiro real Obadias escondeu em duas cavernas e sustentou secretamente com pão e água durante a fúria de Jezabel?",
+        options: ["50 profetas", "70 profetas", "100 profetas (50 em cada caverna)", "300 profetas"],
+        correctAnswer: 2,
+        explanation: "1 Reis 18:4 registra: 'Quando Jezabel exterminava os profetas do Senhor, Obadias tomou cem profetas, e os escondeu de cinquenta em cinquenta numa cova'.",
+        verseRef: "1 Reis 18:4"
+      }
+    ]
+  },
+  {
+    id: "preset_dificil_3",
+    title: "Quiz Bíblico Nível Difícil: Doutrinas, Epístolas & Profecias",
+    theme: "Doutrina & Teologia Profética",
+    weekLabel: "100 Pontos • Nível Difícil",
+    difficulty: "difícil" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "2 Timóteo 3:16",
+      text: "Toda a Escritura é divinamente inspirada, e proveitosa para ensinar, para redarguir, para corrigir, para instruir em justiça."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Quem foi a figura sacerdotal misteriosa do Gênesis, rei de Salém, a quem Abraão pagou o dízimo e que prefigurou o sacerdócio eterno de Cristo?",
+        options: ["Aarão", "Melquisedeque", "Moisés", "Sem"],
+        correctAnswer: 1,
+        explanation: "Hebreus 7:1-3 ensina que Melquisedeque, rei de Salém e sacerdote do Altíssimo, sem princípio de dias nem fim de vida, prefigurou o Filho de Deus.",
+        verseRef: "Hebreus 7:1-3"
+      },
+      {
+        id: "q2",
+        question: "Quais eram os nomes dos três amigos de Jó que vieram de longe para debater com ele no meio de sua grande dor e perda?",
+        options: [
+          "Sadraque, Mesaque e Abede-Nego",
+          "Elifaz o temanita, Bildade o suíta e Zofar o naamatita",
+          "Gersom, Merari e Coate",
+          "Balaão, Balaque e Zími"
+        ],
+        correctAnswer: 1,
+        explanation: "Jó 2:11 cita Elifaz, Bildade e Zofar, que combinaram ir condoler-se de Jó e consolá-lo em suas aflições.",
+        verseRef: "Jó 2:11"
+      },
+      {
+        id: "q3",
+        question: "Em qual ilha do Mar Egeu o apóstolo João foi banido como prisioneiro pelo testemunho de Jesus quando recebeu as visões de Apocalipse?",
+        options: ["Ilha de Creta", "Ilha de Chipre", "Ilha de Patmos", "Ilha de Malta"],
+        correctAnswer: 2,
+        explanation: "'Eu, João... estava na ilha chamada Patmos, por causa da palavra de Deus e pelo testemunho de Jesus Cristo' (Apocalipse 1:9).",
+        verseRef: "Apocalipse 1:9"
+      },
+      {
+        id: "q4",
+        question: "Qual profeta declarou: 'Ainda que a figueira não floresça... todavia eu me alegrarei no Senhor, exultarei no Deus da minha salvação'?",
+        options: ["Malaquias", "Sofonias", "Habacuque", "Ageu"],
+        correctAnswer: 2,
+        explanation: "Habacuque 3:17-18 é uma das mais sublimes e profundas orações de fé e dependência irrestrita em Deus de toda a Bíblia.",
+        verseRef: "Habacuque 3:17-18"
+      },
+      {
+        id: "q5",
+        question: "Em Apocalipse capítulo 7, qual é o número registrado dos servos de Deus selados na fronte dentre todas as tribos de Israel?",
+        options: ["12.000", "70.000", "144.000 selados (12.000 de cada tribo)", "1.000.000"],
+        correctAnswer: 2,
+        explanation: "Apocalipse 7:4 declara: 'E ouvi o número dos assinalados, e eram cento e quarenta e quatro mil assinalados, de todas as tribos dos filhos de Israel'.",
+        verseRef: "Apocalipse 7:4"
+      }
+    ]
+  },
+  {
+    id: "preset_dificil_4",
+    title: "Quiz Bíblico Nível Difícil: Cidades, Geografia & Contexto Bíblico",
+    theme: "Geografia Bíblica & História",
+    weekLabel: "100 Pontos • Nível Difícil",
+    difficulty: "difícil" as const,
+    pointsPerQuestion: 20,
+    memoryVerse: {
+      reference: "Salmos 125:2",
+      text: "Como estão os montes à roda de Jerusalém, assim o Senhor está em volta do seu povo desde agora e para sempre."
+    },
+    questions: [
+      {
+        id: "q1",
+        question: "Junto a qual fonte histórica e em qual cidade samaritana Jesus assentou-se cansado ao meio-dia e conversou com a mulher samaritana?",
+        options: ["Fonte de Siloé em Belém", "Poço de Jacó na cidade de Sicar", "Poço de Bersabeia em Hebrom", "Tanque de Betesda em Jericó"],
+        correctAnswer: 1,
+        explanation: "João 4:5-6 relata que Jesus chegou a uma cidade de Samaria chamada Sicar, onde estava a fonte histórica de Jacó.",
+        verseRef: "João 4:5-6"
+      },
+      {
+        id: "q2",
+        question: "Para qual distante cidade marítima ocidental o profeta Jonas tentou fugir num navio a partir do porto de Jope para não ir a Nínive?",
+        options: ["Roma", "Társis", "Alexandria", "Tiro"],
+        correctAnswer: 1,
+        explanation: "Jonas levantou-se para fugir de diante da face do Senhor para Társis e desceu a Jope onde achou um navio (Jonas 1:3).",
+        verseRef: "Jonas 1:3"
+      },
+      {
+        id: "q3",
+        question: "Qual foi a primeira cidade da Europa continental onde o apóstolo Paulo estabeleceu uma igreja, logo após o chamado do homem macedônio?",
+        options: ["Roma", "Atenas", "Filipos (na Macedônia)", "Tessalônica"],
+        correctAnswer: 2,
+        explanation: "Atos 16:12 registra que Paulo chegou a Filipos, a principal cidade daquela parte da Macedônia e colônia romana.",
+        verseRef: "Atos 16:12"
+      },
+      {
+        id: "q4",
+        question: "Em qual ribeiro o profeta Elias recebeu ordem do Senhor para se esconder durante a seca e foi alimentado miraculosamente por corvos?",
+        options: ["Ribeiro de Cedrom", "Ribeiro de Querite (diante do Jordão)", "Ribeiro de Quisom", "Ribeiro de Besor"],
+        correctAnswer: 1,
+        explanation: "1 Reis 17:3-6 declara: 'Vai-te daqui... e esconde-te junto ao ribeiro de Querite... e os corvos lhe traziam pão e carne pela manhã e à tarde'.",
+        verseRef: "1 Reis 17:3-6"
+      },
+      {
+        id: "q5",
+        question: "Junto a qual rio do cativeiro babilônico o profeta Ezequiel estava assentado entre os exilados quando se abriram os céus e ele contemplou visões de Deus?",
+        options: ["Rio Eufrates", "Rio Quebar", "Rio Tigre", "Rio Nilo"],
+        correctAnswer: 1,
+        explanation: "Ezequiel 1:1 registra: 'Estando eu no meio dos cativos, junto ao rio Quebar, se abriram os céus, e eu tive visões de Deus'.",
+        verseRef: "Ezequiel 1:1"
+      }
+    ]
   }
 ];
 
@@ -534,7 +933,16 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
   const [quizTimer, setQuizTimer] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [isQuizCompleted, setIsQuizCompleted] = useState(false);
-  const [userScoreResult, setUserScoreResult] = useState<{ score: number; total: number; correct: number } | null>(null);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<'all' | 'médio' | 'difícil' | 'fácil'>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'completed'>('all');
+  const [searchGameQuery, setSearchGameQuery] = useState('');
+  const [userScoreResult, setUserScoreResult] = useState<{ 
+    score: number; 
+    total: number; 
+    correct: number; 
+    isRepeat?: boolean; 
+    previousScore?: number;
+  } | null>(null);
 
   // Verse Memorization Practice State
   const [memorizationMaskLevel, setMemorizationMaskLevel] = useState<0 | 25 | 50 | 100>(0);
@@ -687,74 +1095,113 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
       const pointsPerQ = activeQuiz.pointsPerQuestion || 10;
       const calculatedScore = correctCount * pointsPerQ;
 
-      setUserScoreResult({
-        score: calculatedScore,
-        total: activeQuiz.questions.length,
-        correct: correctCount
-      });
-
       // Save to Firestore
       if (user) {
         try {
           const quizId = activeQuiz.id || `quiz_${Date.now()}`;
           const respId = `${quizId}_${user.uid}`;
-          const responseData = {
-            quizId: quizId,
-            userId: user.uid,
-            userName: user.displayName || user.email?.split('@')[0] || 'Membro',
-            userPhoto: user.photoURL || '',
-            userRole: role || 'membro',
+          const existingRespRef = doc(db, 'quiz_responses', respId);
+          const existingRespSnap = await getDoc(existingRespRef);
+          
+          let isAlreadyCompleted = Boolean(userResponses[quizId]);
+          let previousRecordedScore = userResponses[quizId]?.score ?? 0;
+
+          if (existingRespSnap.exists()) {
+            isAlreadyCompleted = true;
+            const data = existingRespSnap.data() as QuizResponse;
+            if (data.score !== undefined) {
+              previousRecordedScore = data.score;
+            }
+          }
+
+          setUserScoreResult({
             score: calculatedScore,
-            totalQuestions: activeQuiz.questions.length,
-            correctAnswers: correctCount,
-            timeTakenSeconds: quizTimer,
-            answers: selectedAnswers,
-            completedAt: serverTimestamp()
-          };
+            total: activeQuiz.questions.length,
+            correct: correctCount,
+            isRepeat: isAlreadyCompleted,
+            previousScore: previousRecordedScore
+          });
 
-          await setDoc(doc(db, 'quiz_responses', respId), responseData, { merge: true });
-
-          // Update Leaderboard
-          const leaderboardRef = doc(db, 'quiz_leaderboard', user.uid);
-          const lbDoc = await getDoc(leaderboardRef);
-
-          if (lbDoc.exists()) {
-            const existingLb = lbDoc.data() as LeaderboardEntry;
-            await updateDoc(leaderboardRef, {
-              userName: user.displayName || user.email?.split('@')[0] || 'Membro',
-              userPhoto: user.photoURL || '',
-              userRole: role || 'membro',
-              totalScore: (existingLb.totalScore || 0) + calculatedScore,
-              quizzesCompleted: (existingLb.quizzesCompleted || 0) + 1,
-              totalCorrect: (existingLb.totalCorrect || 0) + correctCount,
-              currentStreak: (existingLb.currentStreak || 0) + 1,
-              lastQuizCompletedAt: serverTimestamp()
-            });
-          } else {
-            await setDoc(leaderboardRef, {
+          if (!isAlreadyCompleted) {
+            // PRIMEIRA TENTATIVA OFICIAL: Pontua no ranking geral!
+            const responseData = {
+              quizId: quizId,
               userId: user.uid,
               userName: user.displayName || user.email?.split('@')[0] || 'Membro',
               userPhoto: user.photoURL || '',
               userRole: role || 'membro',
-              totalScore: calculatedScore,
-              quizzesCompleted: 1,
-              totalCorrect: correctCount,
-              currentStreak: 1,
-              lastQuizCompletedAt: serverTimestamp()
-            });
-          }
+              score: calculatedScore,
+              firstAttemptScore: calculatedScore,
+              isFirstAttempt: true,
+              totalQuestions: activeQuiz.questions.length,
+              correctAnswers: correctCount,
+              timeTakenSeconds: quizTimer,
+              answers: selectedAnswers,
+              attemptsCount: 1,
+              completedAt: serverTimestamp()
+            };
 
-          // Concede insígnia de Discipulado por Quiz Concluído
-          awardBadgeToMember(user.uid, 'quiz_first_completed', {
-            displayName: user.displayName || user.email?.split('@')[0],
-            photoURL: user.photoURL || undefined,
-            role: role || 'membro'
-          }).then((awarded) => {
-            if (awarded) setAwardedBadge(awarded);
-          }).catch(console.error);
+            await setDoc(existingRespRef, responseData, { merge: true });
+
+            // Atualiza Leaderboard SOMENTE na primeira vez
+            const leaderboardRef = doc(db, 'quiz_leaderboard', user.uid);
+            const lbDoc = await getDoc(leaderboardRef);
+
+            if (lbDoc.exists()) {
+              const existingLb = lbDoc.data() as LeaderboardEntry;
+              await updateDoc(leaderboardRef, {
+                userName: user.displayName || user.email?.split('@')[0] || 'Membro',
+                userPhoto: user.photoURL || '',
+                userRole: role || 'membro',
+                totalScore: (existingLb.totalScore || 0) + calculatedScore,
+                quizzesCompleted: (existingLb.quizzesCompleted || 0) + 1,
+                totalCorrect: (existingLb.totalCorrect || 0) + correctCount,
+                currentStreak: (existingLb.currentStreak || 0) + 1,
+                lastQuizCompletedAt: serverTimestamp()
+              });
+            } else {
+              await setDoc(leaderboardRef, {
+                userId: user.uid,
+                userName: user.displayName || user.email?.split('@')[0] || 'Membro',
+                userPhoto: user.photoURL || '',
+                userRole: role || 'membro',
+                totalScore: calculatedScore,
+                quizzesCompleted: 1,
+                totalCorrect: correctCount,
+                currentStreak: 1,
+                lastQuizCompletedAt: serverTimestamp()
+              });
+            }
+
+            // Concede insígnia de Discipulado por Quiz Concluído
+            awardBadgeToMember(user.uid, 'quiz_first_completed', {
+              displayName: user.displayName || user.email?.split('@')[0],
+              photoURL: user.photoURL || undefined,
+              role: role || 'membro'
+            }).then((awarded) => {
+              if (awarded) setAwardedBadge(awarded);
+            }).catch(console.error);
+          } else {
+            // TENTATIVA REPETIDA (MODO TREINO / PRÁTICA):
+            // NÃO adiciona novos pontos ao Leaderboard, prevenindo acúmulo fraudulento de pontos!
+            const prevAttempts = existingRespSnap.exists() ? (existingRespSnap.data()?.attemptsCount || 1) : 1;
+            await setDoc(existingRespRef, {
+              lastPracticeScore: calculatedScore,
+              lastPracticeCorrect: correctCount,
+              lastPracticeAt: serverTimestamp(),
+              attemptsCount: prevAttempts + 1
+            }, { merge: true });
+          }
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, 'quiz_responses/leaderboard');
         }
+      } else {
+        setUserScoreResult({
+          score: calculatedScore,
+          total: activeQuiz.questions.length,
+          correct: correctCount,
+          isRepeat: false
+        });
       }
     }
   };
@@ -1041,12 +1488,16 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
                       </p>
 
                       {userResponses[currentFeaturedQuiz.id] && (
-                        <div className="mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3">
-                          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                        <div className="mt-4 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3">
+                          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
                           <div>
-                            <p className="text-xs font-bold text-emerald-900">Você já completou este Quiz!</p>
-                            <p className="text-[11px] text-emerald-700">
-                              Sua pontuação: <span className="font-black">{userResponses[currentFeaturedQuiz.id].score} pontos</span> ({userResponses[currentFeaturedQuiz.id].correctAnswers} acertos de {userResponses[currentFeaturedQuiz.id].totalQuestions}).
+                            <p className="text-xs font-bold text-emerald-900">Você já completou este Quiz Oficialmente!</p>
+                            <p className="text-[11px] text-emerald-700 mt-0.5">
+                              Sua pontuação oficial: <span className="font-black">{userResponses[currentFeaturedQuiz.id].score} pontos</span> ({userResponses[currentFeaturedQuiz.id].correctAnswers} acertos de {userResponses[currentFeaturedQuiz.id].totalQuestions}). Pontos já garantidos no Ranking da Igreja!
+                            </p>
+                            <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1 font-medium">
+                              <Info className="h-3 w-3 text-slate-400" />
+                              Você pode refazer para praticar e memorizar a Palavra (Modo Treino sem acúmulo repetido de pontos).
                             </p>
                           </div>
                         </div>
@@ -1056,10 +1507,23 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
                     <div className="w-full md:w-auto flex flex-col gap-2">
                       <button
                         onClick={() => handleStartQuiz(currentFeaturedQuiz)}
-                        className="w-full md:w-auto flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-church-navy to-indigo-900 hover:from-slate-900 hover:to-indigo-950 text-white font-bold px-8 py-4 text-sm shadow-lg shadow-indigo-950/20 active:scale-95 transition-all cursor-pointer"
+                        className={`w-full md:w-auto flex items-center justify-center gap-2 rounded-2xl font-bold px-8 py-4 text-sm shadow-lg active:scale-95 transition-all cursor-pointer ${
+                          userResponses[currentFeaturedQuiz.id]
+                            ? 'bg-slate-800 hover:bg-slate-900 text-white shadow-slate-900/20'
+                            : 'bg-gradient-to-r from-church-navy to-indigo-900 hover:from-slate-900 hover:to-indigo-950 text-white shadow-indigo-950/20'
+                        }`}
                       >
-                        <Play className="h-5 w-5 fill-white" />
-                        {userResponses[currentFeaturedQuiz.id] ? 'Refazer Quiz para Treino' : 'Iniciar Quiz da Semana'}
+                        {userResponses[currentFeaturedQuiz.id] ? (
+                          <>
+                            <RotateCcw className="h-4 w-4 text-amber-300" />
+                            <span>Praticar Novamente (Modo Treino)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-5 w-5 fill-white" />
+                            <span>Iniciar Quiz da Semana</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -1251,16 +1715,46 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
                   </div>
 
                   <h2 className="font-serif text-2xl sm:text-3xl font-black text-church-navy">
-                    Parabéns pelo Quiz Concluído!
+                    {userScoreResult?.isRepeat ? 'Quiz Concluído (Modo Treino)!' : 'Parabéns pelo Quiz Concluído!'}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                    Você guardou a Palavra e completou o desafio bíblico da semana.
+                    {userScoreResult?.isRepeat 
+                      ? 'Você praticou a Palavra e reforçou seu aprendizado bíblico.'
+                      : 'Você guardou a Palavra e completou oficialmente o desafio bíblico!'}
                   </p>
 
-                  <div className="grid grid-cols-3 gap-3 my-6 max-w-md mx-auto">
+                  {userScoreResult?.isRepeat ? (
+                    <div className="p-4 bg-amber-50 border border-amber-300 rounded-2xl text-left my-4 max-w-lg mx-auto">
+                      <div className="flex items-center gap-2 text-amber-900 font-bold text-xs sm:text-sm">
+                        <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0" />
+                        <span>Modo de Prática • Pontos Oficiais Já Conquistados</span>
+                      </div>
+                      <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+                        Você já havia completado este quiz anteriormente (com <strong>{userScoreResult.previousScore} pontos registrados</strong>). 
+                        Para garantir a justiça e integridade de todos os irmãos no <strong>Ranking da Igreja</strong>, cada quiz gera pontos oficiais no ranking somente na <strong>1ª tentativa</strong>. Parabéns por continuar exercitando as Escrituras!
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-left my-4 max-w-lg mx-auto">
+                      <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs sm:text-sm">
+                        <Sparkles className="h-5 w-5 text-emerald-600 shrink-0" />
+                        <span>1ª Tentativa Oficial — Pontos Creditados no Ranking!</span>
+                      </div>
+                      <p className="text-xs text-emerald-800 mt-1">
+                        Excelente! <strong>+{userScoreResult?.score} pontos</strong> foram oficialmente adicionados ao seu perfil e ao Ranking Geral da igreja.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-3 my-4 max-w-md mx-auto">
                     <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-                      <span className="block text-[10px] font-bold text-slate-500 uppercase">Pontos</span>
+                      <span className="block text-[10px] font-bold text-slate-500 uppercase">
+                        {userScoreResult?.isRepeat ? 'Pontos (Treino)' : 'Pontos Ganhos'}
+                      </span>
                       <span className="text-xl font-black text-amber-600">+{userScoreResult?.score || 0}</span>
+                      {userScoreResult?.isRepeat && (
+                        <span className="block text-[9px] text-slate-400 font-bold">(Já pontuado)</span>
+                      )}
                     </div>
 
                     <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
@@ -1680,65 +2174,259 @@ export default function BibleQuizPage({ role }: BibleQuizPageProps) {
 
           {/* Jogos Bíblicos Temáticos Permanentes */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
               <div>
                 <h3 className="font-serif text-lg sm:text-xl font-bold text-church-navy">
-                  Biblioteca de Jogos Bíblicos & Enigmas
+                  Biblioteca de Jogos Bíblicos & Enigmas (Bible Games Hub)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Jogos temáticos completos com explicações, versículos e pontuação oficial de até 100 pontos
+                  Desafios temáticos completos com níveis <strong>Médio</strong> e <strong>Difícil</strong>, versículos e até 100 pontos oficiais
                 </p>
               </div>
-              <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-xl">
-                {PRESET_QUIZZES.length} Jogos Prontos
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-xl">
+                  {PRESET_QUIZZES.length} Jogos no Total
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {PRESET_QUIZZES.map((preset, idx) => {
-                const totalPoints = preset.questions.length * (preset.pointsPerQuestion || 20);
-                return (
-                  <div 
-                    key={preset.id || idx} 
-                    className="p-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white hover:border-amber-400 hover:shadow-md transition-all flex flex-col justify-between"
+            {/* Filter & Search Bar */}
+            <div className="bg-slate-50 p-3 sm:p-4 rounded-2xl border border-slate-200 mb-6 space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                {/* Difficulty Filters */}
+                <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white rounded-xl border border-slate-200 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDifficulty('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      selectedDifficulty === 'all'
+                        ? 'bg-church-navy text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-[10px] font-bold text-church-navy bg-slate-200/70 px-2.5 py-0.5 rounded-full">
-                          {preset.theme}
-                        </span>
-                        <span className="text-[10px] font-black text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
-                          <Award className="h-3 w-3 text-amber-600" />
-                          {totalPoints} Pontos
-                        </span>
-                      </div>
-                      <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-snug">
-                        {preset.title}
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
-                        <span>{preset.questions.length} perguntas</span>
-                        <span>•</span>
-                        <span className="text-slate-600 italic">{preset.memoryVerse.reference}</span>
-                      </p>
-                    </div>
+                    Todos ({PRESET_QUIZZES.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDifficulty('difícil')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      selectedDifficulty === 'difícil'
+                        ? 'bg-purple-700 text-white shadow-xs'
+                        : 'text-purple-800 hover:bg-purple-50'
+                    }`}
+                  >
+                    ⚡ Nível Difícil ({PRESET_QUIZZES.filter(p => p.difficulty === 'difícil').length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDifficulty('médio')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      selectedDifficulty === 'médio'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-amber-800 hover:bg-amber-50'
+                    }`}
+                  >
+                    ⚖️ Nível Médio ({PRESET_QUIZZES.filter(p => (p.difficulty || 'médio') === 'médio').length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDifficulty('fácil')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      selectedDifficulty === 'fácil'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-emerald-800 hover:bg-emerald-50'
+                    }`}
+                  >
+                    🌱 Nível Fácil ({PRESET_QUIZZES.filter(p => p.difficulty === 'fácil').length})
+                  </button>
+                </div>
 
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
-                        <Check className="h-3.5 w-3.5" />
-                        +{preset.pointsPerQuestion} pts por acerto
-                      </span>
-                      <button
-                        onClick={() => { setActiveQuiz(preset as Quiz); setActiveTab('quiz'); }}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-church-navy to-indigo-900 hover:from-slate-900 hover:to-indigo-950 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
-                      >
-                        <Play className="h-3.5 w-3.5 fill-white" />
-                        <span>Jogar Agora</span>
-                      </button>
-                    </div>
+                {/* Status Filter */}
+                <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setFilterStatus('all')}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                      filterStatus === 'all' ? 'bg-slate-200 text-slate-800' : 'text-slate-500'
+                    }`}
+                  >
+                    Status: Todos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterStatus('pending')}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                      filterStatus === 'pending' ? 'bg-amber-100 text-amber-900' : 'text-slate-500'
+                    }`}
+                  >
+                    Disponíveis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterStatus('completed')}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                      filterStatus === 'completed' ? 'bg-emerald-100 text-emerald-900' : 'text-slate-500'
+                    }`}
+                  >
+                    Concluídos
+                  </button>
+                </div>
+              </div>
+
+              {/* Search input */}
+              <div className="relative">
+                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchGameQuery}
+                  onChange={(e) => setSearchGameQuery(e.target.value)}
+                  placeholder="Pesquisar por tema, personagem (ex: Golias, Ester, Elias, Paulo, Tabernáculo, Matusalém)..."
+                  className="w-full pl-9 pr-4 py-2 text-xs bg-white rounded-xl border border-slate-200 focus:outline-hidden focus:border-church-navy focus:ring-1 focus:ring-church-navy text-slate-800 font-medium"
+                />
+                {searchGameQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchGameQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Presets List */}
+            {(() => {
+              const filtered = PRESET_QUIZZES.filter(preset => {
+                const diff = preset.difficulty || 'médio';
+                if (selectedDifficulty !== 'all' && diff !== selectedDifficulty) return false;
+
+                const isCompleted = Boolean(userResponses[preset.id]);
+                if (filterStatus === 'completed' && !isCompleted) return false;
+                if (filterStatus === 'pending' && isCompleted) return false;
+
+                if (searchGameQuery.trim()) {
+                  const q = searchGameQuery.toLowerCase().trim();
+                  const inTitle = preset.title.toLowerCase().includes(q);
+                  const inTheme = preset.theme.toLowerCase().includes(q);
+                  const inVerse = preset.memoryVerse.reference.toLowerCase().includes(q);
+                  if (!inTitle && !inTheme && !inVerse) return false;
+                }
+                return true;
+              });
+
+              if (filtered.length === 0) {
+                return (
+                  <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                    <HelpCircle className="h-10 w-10 text-slate-400 mx-auto mb-2" />
+                    <p className="text-xs font-bold text-slate-700">Nenhum jogo encontrado com os filtros selecionados.</p>
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedDifficulty('all'); setFilterStatus('all'); setSearchGameQuery(''); }}
+                      className="mt-3 text-xs text-church-navy font-bold hover:underline cursor-pointer"
+                    >
+                      Limpar todos os filtros
+                    </button>
                   </div>
                 );
-              })}
-            </div>
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filtered.map((preset, idx) => {
+                    const totalPoints = preset.questions.length * (preset.pointsPerQuestion || 20);
+                    const response = userResponses[preset.id];
+                    const isCompleted = Boolean(response);
+
+                    return (
+                      <div 
+                        key={preset.id || idx} 
+                        className={`p-5 rounded-3xl border transition-all flex flex-col justify-between ${
+                          isCompleted 
+                            ? 'border-emerald-200 bg-gradient-to-br from-emerald-50/40 via-white to-slate-50' 
+                            : 'border-slate-200 bg-gradient-to-br from-slate-50 to-white hover:border-amber-400 hover:shadow-md'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                                preset.difficulty === 'difícil'
+                                  ? 'bg-purple-100 text-purple-900 border-purple-300'
+                                  : preset.difficulty === 'fácil'
+                                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                  : 'bg-amber-100 text-amber-900 border-amber-300'
+                              }`}>
+                                {preset.difficulty === 'difícil' ? '⚡ Nível Difícil' : preset.difficulty === 'fácil' ? '🌱 Nível Fácil' : '⚖️ Nível Médio'}
+                              </span>
+
+                              <span className="text-[10px] font-bold text-church-navy bg-slate-200/70 px-2 py-0.5 rounded-full">
+                                {preset.theme}
+                              </span>
+                            </div>
+
+                            {isCompleted ? (
+                              <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                Concluído ({response.score} pts)
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-black text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <Award className="h-3 w-3 text-amber-600" />
+                                {totalPoints} Pontos
+                              </span>
+                            )}
+                          </div>
+
+                          <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-snug">
+                            {preset.title}
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
+                            <span>{preset.questions.length} perguntas</span>
+                            <span>•</span>
+                            <span className="text-slate-600 italic">{preset.memoryVerse.reference}</span>
+                          </p>
+
+                          {isCompleted && (
+                            <p className="text-[11px] text-emerald-700 bg-emerald-50/80 border border-emerald-200/60 rounded-xl px-2.5 py-1 mt-2.5 flex items-center gap-1.5">
+                              <Sparkles className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                              <span>Pontos no ranking já garantidos. Pratique para exercitar a memória!</span>
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                          <span className="text-[11px] text-slate-600 font-medium">
+                            {isCompleted ? 'Modo de Treino livre' : `+${preset.pointsPerQuestion} pts por acerto`}
+                          </span>
+
+                          <button
+                            onClick={() => { setActiveQuiz(preset as Quiz); setActiveTab('quiz'); }}
+                            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 ${
+                              isCompleted
+                                ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                                : 'bg-gradient-to-r from-church-navy to-indigo-900 hover:from-slate-900 hover:to-indigo-950 text-white'
+                            }`}
+                          >
+                            {isCompleted ? (
+                              <>
+                                <RotateCcw className="h-3.5 w-3.5 text-slate-600" />
+                                <span>Praticar Novamente</span>
+                              </>
+                            ) : (
+                              <>
+                                <Play className="h-3.5 w-3.5 fill-white" />
+                                <span>Jogar e Pontuar</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
