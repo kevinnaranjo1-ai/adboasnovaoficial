@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
@@ -6,9 +7,9 @@ import { ptBR } from 'date-fns/locale';
 import { FileText, Clock, CheckCircle2, ChevronRight, AlertCircle, Plus, Eye, IdCard, Users, Cake, Gift, MessageCircle, Camera, Calendar, MapPin, Sparkles, Mic, User, Store, BookOpen, Music, ClipboardList, Brain, Wrench, Library, HeartHandshake } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { useState, useMemo } from 'react';
-import ReportDetailModal from '../components/ReportDetailModal';
-import MemberIDCardModal from '../components/MemberIDCardModal';
+import { useState, useMemo, lazy, Suspense } from 'react';
+const ReportDetailModal = lazy(() => import('../components/ReportDetailModal'));
+const MemberIDCardModal = lazy(() => import('../components/MemberIDCardModal'));
 import VerseOfTheDay from '../components/VerseOfTheDay';
 import ChurchAddressMap from '../components/ChurchAddressMap';
 import PixContributionCard from '../components/PixContributionCard';
@@ -49,6 +50,7 @@ export default function Dashboard({ role }: DashboardProps) {
   const [selectedReport, setSelectedReport] = useState<any | null>(null);
   const [isIDCardOpen, setIsIDCardOpen] = useState(false);
   const [userMemberPhoto, setUserMemberPhoto] = useState<string | null>(null);
+  const [heroPhotoFailed, setHeroPhotoFailed] = useState(false);
 
   const isAdmin = role && ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social'].includes(role);
   
@@ -274,235 +276,126 @@ export default function Dashboard({ role }: DashboardProps) {
     { label: 'Status de Membro', value: 'Ativo', icon: CheckCircle2, color: 'text-green-600' },
   ];
 
-  return (
-    <div className="space-y-8">
-      <AnnouncementBanner />
-      
-      {/* Hero Banner Principal Elegante */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1b2d] via-church-navy to-[#0f2942] p-5 sm:p-7 text-white shadow-xl border border-church-gold/30">
-        {/* Iluminação Ambiental Dourada */}
-        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-church-gold/20 blur-3xl pointer-events-none" />
-        <div className="absolute -left-12 -bottom-12 h-52 w-52 rounded-full bg-amber-500/15 blur-2xl pointer-events-none" />
-        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-church-gold/50 to-transparent pointer-events-none" />
 
-        <div className="relative z-10 space-y-6">
-          {/* Top Row: User Avatar, Greeting, Badge Paz do Senhor, Date */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-            {/* Avatar & User Details */}
-            <div className="flex items-center gap-4">
-              {/* Photo or Initials Avatar with Live Status Indicator */}
+  // Acessos rápidos (estilo ícones de app)
+  const quickLinks: Array<{
+    label: string;
+    hint: string;
+    icon: any;
+    to?: string;
+    onClick?: () => void;
+    tone?: 'gold' | 'rose' | 'default';
+  }> = [
+    { label: 'Credencial', hint: 'Carteira Digital', icon: IdCard, onClick: () => setIsIDCardOpen(true) },
+    { label: 'Quiz Bíblico', hint: 'Perguntas & Ranking', icon: Brain, to: '/quiz', tone: 'gold' },
+    { label: 'Bíblia', hint: 'Leitura & Estudo', icon: BookOpen, to: '/biblia' },
+    { label: 'Harpa Cristã', hint: 'Hinos & Louvores', icon: Music, to: '/harpa' },
+    { label: 'Escalas', hint: 'Voluntários & Trocas', icon: ClipboardList, to: '/admin/escalas' },
+    { label: 'Estudos', hint: 'Esboços e Lições', icon: Sparkles, to: '/estudos' },
+    { label: 'Galeria', hint: 'Fotos dos Cultos', icon: Camera, to: '/galeria' },
+    { label: 'Anotações', hint: 'Meu Caderno', icon: FileText, to: '/anotacoes' },
+    { label: 'Negócios', hint: 'Serviços dos Irmãos', icon: Store, to: '/empreendimentos' },
+    { label: 'Biblioteca', hint: 'Livros & Empréstimos', icon: Library, to: '/biblioteca' },
+    { label: 'Zeladoria', hint: 'Limpeza & Patrimônio', icon: Wrench, to: '/admin/manutencao' },
+    { label: 'Solidário', hint: 'Varal da Fé & Cestas', icon: HeartHandshake, to: '/acao-social', tone: 'rose' },
+  ];
+
+  const firstName = getGreetingName();
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 pb-6">
+      <AnnouncementBanner />
+
+      {/* ================= HERO ================= */}
+      <section className="relative overflow-hidden rounded-[28px] bg-[#0b1b2d] text-white shadow-[0_20px_50px_-20px_rgba(11,27,45,0.6)]">
+        {/* Fundo: gradiente + brilhos suaves */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#10243c] via-[#0b1b2d] to-[#081421]" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-church-gold/25 blur-[90px]" />
+        <div className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-sky-500/10 blur-[100px]" />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }}
+        />
+
+        <div className="relative z-10 p-5 sm:p-8">
+          {/* Saudação */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
               <div className="relative shrink-0">
-                <div className="p-0.5 rounded-full bg-gradient-to-tr from-church-gold via-amber-300 to-church-gold shadow-md">
-                  {loggedInMember?.photoUrl ? (
+                <div className="rounded-full bg-gradient-to-tr from-church-gold via-amber-200 to-church-gold p-[2px]">
+                  {loggedInMember?.photoUrl && !heroPhotoFailed ? (
                     <img
                       src={loggedInMember.photoUrl}
-                      alt={getGreetingName()}
-                      className="h-16 w-16 sm:h-20 sm:w-20 rounded-full object-cover border-2 border-church-navy"
+                      alt={firstName}
+                      onError={() => setHeroPhotoFailed(true)}
+                      className="h-14 w-14 sm:h-16 sm:w-16 rounded-full object-cover ring-2 ring-[#0b1b2d]"
                     />
                   ) : (
-                    <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-gradient-to-br from-[#122b46] to-[#0a1829] text-church-gold flex items-center justify-center font-serif text-xl sm:text-2xl font-bold border-2 border-church-navy">
-                      {getUserInitials(loggedInMember?.name || getGreetingName())}
+                    <div className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-[#122b46] font-serif text-xl font-bold text-church-gold ring-2 ring-[#0b1b2d]">
+                      {getUserInitials(loggedInMember?.name || firstName)}
                     </div>
                   )}
                 </div>
-                {/* Live Status Indicator */}
-                <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-church-navy" title="Conectado ao vivo"></span>
+                <span
+                  className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-[#0b1b2d]"
+                  title="Conectado"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-white/60">
+                  <Calendar className="h-3.5 w-3.5 text-church-gold/80" />
+                  <span className="truncate">{formattedTodayDate}</span>
+                </p>
+                <h1 className="mt-0.5 font-serif text-[22px] sm:text-[32px] font-bold leading-tight tracking-tight">
+                  A Paz do Senhor, <span className="bg-gradient-to-r from-amber-200 to-church-gold bg-clip-text text-transparent">{firstName}</span>
+                </h1>
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-white/80 ring-1 ring-white/10">
+                  <span className="h-1.5 w-1.5 rounded-full bg-church-gold" />
+                  {loggedInMember?.position || (isAdmin ? 'Liderança' : 'Membro AD Boas Novas')}
                 </span>
               </div>
-
-              {/* Text Info */}
-              <div className="space-y-1">
-                {/* Badges: Paz do Senhor & Data Atual */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-church-gold/20 border border-church-gold/40 px-3 py-0.5 text-xs font-bold text-amber-200 shadow-sm backdrop-blur-sm">
-                    <Sparkles className="h-3 w-3 text-church-gold animate-pulse" />
-                    <span>Paz do Senhor</span>
-                  </span>
-                  <span className="text-xs text-white/75 font-medium capitalize flex items-center gap-1">
-                    <Calendar className="h-3 w-3 text-church-gold/80" />
-                    {formattedTodayDate}
-                  </span>
-                </div>
-
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold text-white tracking-tight leading-snug">
-                  A Paz do Senhor, <span className="text-amber-200">{getGreetingName()}</span>!
-                </h1>
-
-                <p className="text-xs sm:text-sm text-white/80 font-medium flex items-center gap-2">
-                  <span className="inline-block h-2 w-2 rounded-full bg-church-gold" />
-                  {loggedInMember?.position || (isAdmin ? 'Administração & Liderança' : 'Membro AD Boas Novas')}
-                </p>
-              </div>
             </div>
 
-            {/* Direct Action Badge on Top Right */}
-            <div className="hidden sm:flex items-center gap-2">
-              <button
-                onClick={() => setIsIDCardOpen(true)}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-church-gold to-amber-500 px-4 py-2.5 text-xs font-bold text-church-navy shadow-lg hover:brightness-110 active:scale-95 transition-all cursor-pointer"
-              >
-                <IdCard className="h-4 w-4" />
-                <span>Minha Credencial</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Barra de Acesso Rápido / Quick Access Bar */}
-          <div className="pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
             <button
               onClick={() => setIsIDCardOpen(true)}
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
+              className="hidden sm:inline-flex shrink-0 items-center gap-2 rounded-full bg-church-gold px-4 py-2.5 text-xs font-bold text-[#0b1b2d] shadow-lg shadow-church-gold/20 transition hover:brightness-110 active:scale-95"
             >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <IdCard className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Credencial Digital
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  {cardTitle}
-                </span>
-              </div>
+              <IdCard className="h-4 w-4" />
+              Minha Credencial
             </button>
+          </div>
 
-            <Link
-              to="/quiz"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-church-navy font-bold shadow-sm">
-                <Brain className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-amber-200 group-hover:text-amber-100 leading-tight">
-                  Quiz Bíblico & Ranking
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/70 font-medium leading-tight mt-0.5 truncate">
-                  3 a 5 Perguntas & Prêmios
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/biblia"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <BookOpen className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Bíblia Sagrada
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Leitura & Estudo
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/harpa"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <Music className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Harpa Cristã
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Hinos & Louvores
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/admin/escalas"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <ClipboardList className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Escala de Cultos
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Voluntários & Trocas
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/estudos"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Estudos Bíblicos
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Esboços e Lições
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/admin/manutencao"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <Wrench className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Zeladoria & Templo
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Limpeza & Patrimônio
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/biblioteca"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-church-gold/20 text-church-gold group-hover:bg-church-gold group-hover:text-church-navy transition-colors">
-                <Library className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-amber-200 leading-tight">
-                  Biblioteca Cristã
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Livros & Empréstimos
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/acao-social"
-              className="group flex items-center gap-2 sm:gap-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-church-gold/40 p-2.5 sm:p-3 text-left transition-all active:scale-95 cursor-pointer backdrop-blur-sm min-w-0 col-span-2 sm:col-span-1"
-            >
-              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 text-rose-300 group-hover:bg-rose-500 group-hover:text-white transition-colors">
-                <HeartHandshake className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="block text-[11px] sm:text-xs font-bold text-white group-hover:text-rose-200 leading-tight">
-                  Banco Solidário
-                </span>
-                <span className="block text-[9.5px] sm:text-[10px] text-white/60 font-medium leading-tight mt-0.5 truncate">
-                  Varal da Fé & Cestas
-                </span>
-              </div>
-            </Link>
+          {/* Acessos rápidos */}
+          <div className="mt-6 sm:mt-8 grid grid-cols-4 sm:grid-cols-6 gap-x-2 gap-y-4 sm:gap-4">
+            {quickLinks.map((item) => {
+              const Icon = item.icon;
+              const iconClass =
+                item.tone === 'gold'
+                  ? 'bg-gradient-to-br from-amber-300 to-church-gold text-[#0b1b2d] ring-amber-200/40'
+                  : item.tone === 'rose'
+                  ? 'bg-rose-400/15 text-rose-300 ring-rose-300/20 group-hover:bg-rose-400/25'
+                  : 'bg-white/[0.07] text-church-gold ring-white/10 group-hover:bg-white/[0.14]';
+              const content = (
+                <>
+                  <span className={`flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl ring-1 transition-all duration-200 group-hover:-translate-y-0.5 group-active:scale-95 ${iconClass}`}>
+                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.9} />
+                  </span>
+                  <span className="mt-2 block text-center text-[11px] sm:text-xs font-semibold leading-tight text-white/90">
+                    {item.label}
+                  </span>
+                  <span className="hidden sm:block mt-0.5 text-center text-[10px] leading-tight text-white/45 truncate max-w-full">
+                    {item.hint}
+                  </span>
+                </>
+              );
+              const cls = 'group flex flex-col items-center min-w-0 focus:outline-none';
+              return item.to ? (
+                <Link key={item.label} to={item.to} className={cls}>{content}</Link>
+              ) : (
+                <button key={item.label} onClick={item.onClick} className={cls}>{content}</button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -510,298 +403,266 @@ export default function Dashboard({ role }: DashboardProps) {
       {/* Devocional do Dia */}
       <VerseOfTheDay />
 
-      {/* Widget de Medalhas de Discipulado & Nível Espiritual */}
+      {/* Medalhas de Discipulado */}
       {user && (
-        <DiscipleshipDashboardWidget 
-          userId={user.uid} 
-          userName={user.displayName || user.email?.split('@')[0]} 
+        <DiscipleshipDashboardWidget
+          userId={user.uid}
+          userName={user.displayName || user.email?.split('@')[0]}
         />
       )}
 
-      {/* Card Compacto: Próximos Eventos */}
-      <section className="rounded-2xl border border-church-gold/20 bg-white shadow-sm p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between border-b border-church-gold/15 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-church-navy text-church-gold shadow-sm">
-              <Calendar className="h-4 w-4" />
+      {/* ================= PAINEL DA LIDERANÇA ================= */}
+      {isAdmin && (
+        <section className={cardClass}>
+          <SectionHeader
+            icon={FileText}
+            title="Painel da Liderança"
+            subtitle="Seus relatórios enviados"
+            action={
+              <Link
+                to="/novo-relatorio"
+                className="inline-flex items-center gap-1.5 rounded-full bg-church-navy px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-church-navy/90 active:scale-95"
+              >
+                <Plus className="h-4 w-4 text-church-gold" />
+                Novo Relatório
+              </Link>
+            }
+          />
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Relatórios recentes</p>
+              <p className="mt-1 text-2xl font-bold text-church-navy">{reportsValue?.docs.length || 0}</p>
             </div>
-            <div>
-              <h2 className="font-serif text-lg font-bold text-church-navy leading-tight">
-                Próximos Eventos
-              </h2>
-              <p className="text-[11px] text-church-navy/60 font-medium">
-                Programação a acontecer na igreja
+            <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Seu acesso</p>
+              <p className="mt-1 flex items-center gap-1.5 text-2xl font-bold text-church-navy">
+                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                {getRoleLabel(role)}
               </p>
             </div>
           </div>
 
-          <Link
-            to="/admin/agenda"
-            className="inline-flex items-center gap-1 text-xs font-bold text-church-navy hover:text-church-gold transition-colors"
-          >
-            <span>Ver Agenda Completa</span>
-            <ChevronRight className="h-3.5 w-3.5 text-church-gold" />
-          </Link>
-        </div>
-
-        {eventsLoading ? (
-          <div className="py-4 text-center text-church-navy/40 text-xs font-medium">
-            Carregando eventos...
-          </div>
-        ) : eventsError ? (
-          <div className="py-2 text-center text-red-500 text-xs font-medium">
-            Erro ao carregar eventos.
-          </div>
-        ) : upcomingEvents.length === 0 ? (
-          <div className="py-4 text-center text-church-navy/50 text-xs font-medium">
-            Nenhum evento futuro agendado no momento.
-          </div>
-        ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {upcomingEvents.map((event: any) => {
-              const evtDate = getEventDate(event.date);
-              const dayNumber = evtDate ? format(evtDate, 'dd') : '--';
-              const weekday = evtDate ? format(evtDate, 'EEE', { locale: ptBR }).toUpperCase() : '';
-              const monthName = evtDate ? format(evtDate, 'MMM', { locale: ptBR }).toUpperCase() : '';
-              const isTodayEvent = evtDate ? isToday(evtDate) : false;
-
-              return (
-                <div
-                  key={event.id}
-                  className={`flex items-center gap-3 rounded-xl p-2.5 border transition-all ${
-                    isTodayEvent
-                      ? 'border-church-gold bg-church-gold/10 shadow-sm'
-                      : 'border-church-gold/10 bg-church-cream/10 hover:border-church-gold/30 hover:bg-white'
-                  }`}
-                >
-                  <div className={`flex flex-col items-center justify-center min-w-[42px] h-[44px] rounded-lg px-1.5 text-center shrink-0 ${
-                    isTodayEvent
-                      ? 'bg-church-navy text-white'
-                      : 'bg-church-navy/5 text-church-navy border border-church-gold/20'
-                  }`}>
-                    <span className="text-[8px] font-black tracking-widest text-church-gold uppercase leading-none">
-                      {weekday}
-                    </span>
-                    <span className="text-base font-black leading-tight mt-0.5">
-                      {dayNumber}
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[9px] font-bold text-church-navy/60 uppercase">
-                        {monthName} • {event.time || '19:00'}
-                      </span>
-                      {isTodayEvent && (
-                        <span className="rounded bg-church-gold px-1.5 py-0.2 text-[8px] font-black text-church-navy">
-                          HOJE
+          <div className="mt-4">
+            {loading ? (
+              <p className="py-6 text-center text-sm text-slate-400">Carregando relatórios...</p>
+            ) : error ? (
+              <div className="flex items-center justify-center gap-2 py-6 text-sm text-red-500">
+                <AlertCircle className="h-4 w-4" />
+                Erro ao carregar relatórios: {error.message}
+              </div>
+            ) : reportsValue?.empty ? (
+              <div className="py-6 text-center">
+                <p className="text-sm text-slate-400">Nenhum relatório enviado ainda.</p>
+                <Link to="/novo-relatorio" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-church-gold hover:underline">
+                  Enviar o primeiro agora <ChevronRight className="h-4 w-4" />
+                </Link>
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {reportsValue?.docs.map((doc) => {
+                  const data = doc.data();
+                  return (
+                    <li key={doc.id}>
+                      <button
+                        onClick={() => setSelectedReport({ id: doc.id, ...data })}
+                        className="group flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-slate-50"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-church-navy/5 text-church-navy">
+                          <Clock className="h-4.5 w-4.5" />
                         </span>
-                      )}
-                    </div>
-                    <h3 className="text-xs font-bold text-church-navy truncate leading-tight mt-0.5">
-                      {event.title}
-                    </h3>
-                    {event.preacher && (
-                      <p className="text-[10px] text-church-navy/60 truncate mt-0.5">
-                        Preletor: {event.preacher}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-church-navy">
+                            Relatório {data.type === 'pastoral' ? 'Pastoral' : 'de Departamento'}
+                          </span>
+                          <span className="block text-xs capitalize text-slate-500">
+                            {format(new Date(data.year, data.month - 1), 'MMMM yyyy', { locale: ptBR })}
+                          </span>
+                        </span>
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-100">
+                          {data.status || 'Enviado'}
+                        </span>
+                        <Eye className="h-4.5 w-4.5 text-slate-300 transition group-hover:text-church-navy" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-        )}
-      </section>
-
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="rounded-xl border border-church-gold/10 bg-white p-6 shadow-sm"
-          >
-            <div className="flex items-center gap-4">
-              <div className={`rounded-lg bg-current/5 p-3 ${stat.color}`}>
-                <stat.icon className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-church-navy/60">{stat.label}</p>
-                <p className="text-2xl font-bold text-church-navy">{stat.value}</p>
-              </div>
-            </div>
-          </motion.div>
-        ))}
-
-        {isAdmin && (
-          <Link
-            to="/novo-relatorio"
-            className="group relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl bg-church-navy p-6 shadow-sm transition-all hover:bg-church-navy/90 hover:shadow-md"
-          >
-            <div className="rounded-full bg-white/10 p-2 text-church-gold">
-              <Plus className="h-6 w-6" />
-            </div>
-            <p className="font-semibold text-white">Novo Relatório</p>
-            <div className="absolute -bottom-2 -right-2 h-16 w-16 opacity-10 transition-transform group-hover:scale-110">
-              <FileText className="h-full w-full text-white" />
-            </div>
-          </Link>
-        )}
-      </div>
-
-      {loggedInMember && (
-        <section className="rounded-3xl border border-church-gold/10 bg-white shadow-sm overflow-hidden p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-12 rounded-xl border border-church-gold/15 bg-church-navy/5 overflow-hidden flex items-center justify-center text-church-navy shrink-0">
-              {userMemberPhoto || loggedInMember.photoUrl ? (
-                <img src={userMemberPhoto || loggedInMember.photoUrl} alt="Sua Foto" className="h-full w-full object-cover" />
-              ) : (
-                <Users className="h-6 w-6 text-church-navy/40" />
-              )}
-            </div>
-            <div>
-              <div className="inline-block bg-church-gold/10 text-church-gold font-bold text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full border border-church-gold/25">
-                CREDENCIAL DIGITAL
-              </div>
-              <h3 className="font-serif text-lg font-black text-church-navy mt-1">
-                {isLeaderOrNonMember ? 'Sua Credencial' : 'Sua Carteira de Membro'}
-              </h3>
-              <p className="text-xs text-church-navy/60">
-                {isLeaderOrNonMember
-                  ? 'Visualize, imprima e faça o upload de sua foto oficial de credencial.'
-                  : 'Visualize, imprima e faça o upload de sua foto oficial de membro.'}
-              </p>
-            </div>
-          </div>
-          
-          <button
-            onClick={() => setIsIDCardOpen(true)}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-church-navy px-6 py-3 text-sm font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95 whitespace-nowrap border border-church-gold/10"
-          >
-            <IdCard className="h-4 w-4 text-church-gold" /> Abrir Credencial
-          </button>
         </section>
       )}
 
-      {/* Galeria de Cultos Widget Banner */}
-      <section className="rounded-3xl border border-church-gold/10 bg-white shadow-sm overflow-hidden p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-church-gold/10 flex items-center justify-center text-church-gold shrink-0">
-            <Camera className="h-7 w-7" />
-          </div>
-          <div>
-            <div className="inline-block bg-church-navy/10 text-church-navy font-bold text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full border border-church-navy/15">
-              MURAL DA IGREJA
-            </div>
-            <h3 className="font-serif text-lg font-black text-church-navy mt-1">Galeria de Fotos dos Cultos</h3>
-            <p className="text-xs text-church-navy/60">Registre e relembre momentos abençoados de adoração e testemunhos de milagres.</p>
-          </div>
-        </div>
-        
-        <Link
-          to="/galeria"
-          className="flex items-center justify-center gap-2 rounded-2xl bg-church-gold hover:bg-church-gold/90 px-6 py-3.5 text-sm font-bold text-church-navy shadow-md transition-transform hover:scale-105 active:scale-95 whitespace-nowrap"
-        >
-          <Camera className="h-4.5 w-4.5" /> Acessar Galeria de Fotos
-        </Link>
-      </section>
+      {/* ================= EVENTOS + ANIVERSARIANTES ================= */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Próximos Eventos */}
+        <section className={cardClass}>
+          <SectionHeader
+            icon={Calendar}
+            title="Próximos Eventos"
+            subtitle="Programação da igreja"
+            action={<HeaderLink to="/admin/agenda">Agenda</HeaderLink>}
+          />
 
-      {/* Bloco de Anotações Pessoais Banner */}
-      <section className="rounded-3xl border border-church-gold/10 bg-white shadow-sm overflow-hidden p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-church-navy/5 flex items-center justify-center text-church-navy shrink-0">
-            <FileText className="h-7 w-7 text-church-gold" />
-          </div>
-          <div>
-            <div className="inline-block bg-church-cream/60 text-church-navy/60 font-bold text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full border border-church-gold/15">
-              CADERNO DEVOCIONAL
-            </div>
-            <h3 className="font-serif text-lg font-black text-church-navy mt-1">Minhas Anotações e Estudos</h3>
-            <p className="text-xs text-church-navy/60">Escreva estudos bíblicos, anote sermões ministeriais e salve momentos de reflexão espiritual em PDF.</p>
-          </div>
-        </div>
-        
-        <Link
-          to="/anotacoes"
-          className="flex items-center justify-center gap-2 rounded-2xl bg-church-navy hover:bg-church-navy/90 px-6 py-3.5 text-sm font-bold text-white shadow-md transition-transform hover:scale-105 active:scale-95 whitespace-nowrap border border-church-gold/10"
-        >
-          <FileText className="h-4.5 w-4.5 text-church-gold" /> Abrir Meu Caderno
-        </Link>
-      </section>
+          <div className="mt-4">
+            {eventsLoading ? (
+              <p className="py-8 text-center text-sm text-slate-400">Carregando eventos...</p>
+            ) : eventsError ? (
+              <p className="py-8 text-center text-sm text-red-500">Erro ao carregar eventos.</p>
+            ) : upcomingEvents.length === 0 ? (
+              <EmptyState icon={Calendar} text="Nenhum evento futuro agendado no momento." />
+            ) : (
+              <ul className="space-y-2">
+                {upcomingEvents.map((event: any) => {
+                  const evtDate = getEventDate(event.date);
+                  const dayNumber = evtDate ? format(evtDate, 'dd') : '--';
+                  const weekday = evtDate ? format(evtDate, 'EEE', { locale: ptBR }).replace('.', '') : '';
+                  const monthName = evtDate ? format(evtDate, 'MMM', { locale: ptBR }).replace('.', '') : '';
+                  const isTodayEvent = evtDate ? isToday(evtDate) : false;
 
-      {/* Guia Comercial & Empreendimentos Banner */}
-      <section className="rounded-3xl border border-church-gold/20 bg-gradient-to-br from-church-navy via-slate-900 to-church-navy shadow-lg overflow-hidden p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-church-gold/20 border border-church-gold/30 flex items-center justify-center text-church-gold shrink-0">
-            <Store className="h-7 w-7" />
+                  return (
+                    <li
+                      key={event.id}
+                      className={`flex items-center gap-3 rounded-2xl p-2.5 transition ${
+                        isTodayEvent ? 'bg-church-gold/10 ring-1 ring-church-gold/40' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div
+                        className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl ${
+                          isTodayEvent ? 'bg-church-navy text-white' : 'bg-slate-100 text-church-navy'
+                        }`}
+                      >
+                        <span className={`text-[10px] font-bold uppercase ${isTodayEvent ? 'text-church-gold' : 'text-slate-500'}`}>
+                          {monthName}
+                        </span>
+                        <span className="text-xl font-bold leading-none">{dayNumber}</span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <h3 className="truncate text-sm font-semibold text-church-navy">{event.title}</h3>
+                          {isTodayEvent && (
+                            <span className="shrink-0 rounded-full bg-church-gold px-2 py-0.5 text-[9px] font-black uppercase text-church-navy">
+                              Hoje
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs capitalize text-slate-500">
+                          <Clock className="h-3 w-3" />
+                          {weekday} • {event.time || '19:00'}
+                        </p>
+                        {event.preacher && (
+                          <p className="mt-0.5 truncate text-xs text-slate-400">
+                            <Mic className="mr-1 inline h-3 w-3" />
+                            {event.preacher}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-          <div className="space-y-1">
-            <div className="inline-block bg-church-gold/20 text-church-gold font-bold text-[9px] uppercase tracking-widest px-2.5 py-0.5 rounded-full border border-church-gold/40">
-              GUIA DE EMPREENDIMENTOS DA IGREJA
-            </div>
-            <h3 className="font-serif text-xl font-bold text-white">Negócios, Lojas & Serviços dos Irmãos</h3>
-            <p className="text-xs text-slate-300">Ofereça seus serviços, produtos e trabalho, e apoie os empreendedores da nossa comunidade!</p>
-          </div>
-        </div>
-        
-        <Link
-          to="/empreendimentos"
-          className="flex items-center justify-center gap-2 rounded-2xl bg-church-gold hover:bg-church-gold/90 px-6 py-3.5 text-sm font-bold text-church-navy shadow-md transition-transform hover:scale-105 active:scale-95 whitespace-nowrap shrink-0"
-        >
-          <Store className="h-4.5 w-4.5" /> Acessar Guia de Serviços
-        </Link>
-      </section>
+        </section>
 
-      {/* Seção Conhecer Outros Membros */}
-      <section className="rounded-3xl border border-church-gold/10 bg-white shadow-sm overflow-hidden p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-church-gold/10 p-3 text-church-gold shrink-0">
-              <Users className="h-6 w-6 text-church-navy" />
-            </div>
-            <div>
-              <div className="inline-block bg-church-gold/10 text-church-gold font-bold text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full border border-church-gold/25">
-                COMUNHÃO E INTEGRAÇÃO
+        {/* Aniversariantes do Mês */}
+        <section className={cardClass}>
+          <SectionHeader
+            icon={Cake}
+            title="Aniversariantes do Mês"
+            subtitle="Celebre com os irmãos"
+            action={
+              <span className="rounded-full bg-church-gold/15 px-3 py-1 text-xs font-bold text-church-navy">
+                {birthdaysThisMonth.length}
+              </span>
+            }
+          />
+
+          <div className="mt-4">
+            {allMembersLoading ? (
+              <p className="py-8 text-center text-sm text-slate-400">Carregando aniversariantes...</p>
+            ) : allMembersError ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-red-500">
+                <AlertCircle className="h-4 w-4" />
+                Erro ao carregar aniversariantes: {allMembersError.message}
               </div>
-              <h2 className="font-serif text-xl font-black text-church-navy mt-1">Conhecer Outros Membros</h2>
-              <p className="text-xs text-church-navy/60">Conheça os irmãos que fazem parte da AD Boas Novas</p>
-            </div>
+            ) : birthdaysThisMonth.length === 0 ? (
+              <EmptyState icon={Gift} text="Nenhum aniversariante no mês atual." />
+            ) : (
+              <ul className="max-h-[360px] space-y-1 overflow-y-auto pr-1">
+                {birthdaysThisMonth.map((member) => (
+                  <li
+                    key={member.id}
+                    className={`flex items-center gap-3 rounded-2xl p-2.5 transition ${
+                      member.isToday ? 'bg-gradient-to-r from-church-gold/15 to-transparent ring-1 ring-church-gold/40' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <Avatar name={member.name} photoUrl={member.photoUrl} highlight={member.isToday} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="truncate text-sm font-semibold capitalize text-church-navy" title={member.name}>
+                          {member.name.toLowerCase()}
+                        </h4>
+                        {member.isToday && (
+                          <span className="shrink-0 rounded-full bg-church-gold px-2 py-0.5 text-[9px] font-black uppercase text-church-navy">
+                            Hoje 🎉
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {getFormattedDay(member.birthDate)} • {getWeekdayNameThisYear(member.birthDate)}
+                      </p>
+                    </div>
+                    {member.whatsapp && (
+                      <a
+                        href={getWhatsAppLink(member.name, member.whatsapp, member.isToday)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Parabenizar pelo WhatsApp"
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                          member.isToday
+                            ? 'bg-church-gold text-church-navy hover:brightness-105'
+                            : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 hover:bg-emerald-100'
+                        }`}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Parabenizar</span>
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <Link
-            to="/admin/membros"
-            className="flex items-center justify-center gap-2 rounded-2xl bg-church-navy hover:bg-church-navy/90 px-6 py-3.5 text-sm font-bold text-white shadow-md transition-transform hover:scale-105 active:scale-95 whitespace-nowrap border border-church-gold/10"
-          >
-            <Users className="h-4 w-4 text-church-gold" /> Ver Todos os Membros
-          </Link>
-        </div>
+        </section>
+      </div>
+
+      {/* ================= MEMBROS ================= */}
+      <section className={cardClass}>
+        <SectionHeader
+          icon={Users}
+          title="Nossa Comunidade"
+          subtitle="Conheça os irmãos da AD Boas Novas"
+          action={<HeaderLink to="/admin/membros">Ver todos</HeaderLink>}
+        />
 
         {allMembersLoading ? (
-          <div className="py-8 text-center text-church-navy/40 text-sm">Carregando membros...</div>
+          <p className="py-8 text-center text-sm text-slate-400">Carregando membros...</p>
         ) : memberShowcaseList.length === 0 ? (
-          <div className="py-8 text-center text-church-navy/40 text-sm">Nenhum outro membro cadastrado ainda.</div>
+          <EmptyState icon={Users} text="Nenhum outro membro cadastrado ainda." />
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="-mx-5 mt-4 flex snap-x gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-6 sm:overflow-visible sm:px-0">
             {memberShowcaseList.map((m) => (
               <Link
                 key={m.id}
                 to="/admin/membros"
-                className="group flex flex-col items-center text-center p-4 rounded-2xl border border-church-gold/5 bg-church-cream/5 hover:bg-church-cream/15 transition-all hover:-translate-y-1"
+                className="group flex w-24 shrink-0 snap-start flex-col items-center rounded-2xl p-2 text-center transition hover:bg-slate-50 sm:w-auto"
               >
-                <div className="relative h-14 w-14 rounded-full border border-church-gold/15 bg-church-navy/5 overflow-hidden flex items-center justify-center text-church-navy mb-2.5 transition-transform group-hover:scale-105">
-                  {m.photoUrl ? (
-                    <img src={m.photoUrl} alt={m.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="font-serif font-black text-base text-church-navy/40">
-                      {m.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('')}
-                    </span>
-                  )}
-                </div>
-                <h4 className="font-bold text-church-navy text-xs line-clamp-1 w-full" title={m.name}>
-                  {m.name.split(' ')[0]} {m.name.split(' ')[1] || ''}
-                </h4>
-                <span className="inline-block mt-1.5 rounded bg-church-gold/10 px-2 py-0.5 text-[8px] font-bold text-church-navy/80 uppercase tracking-wide">
+                <Avatar name={m.name} photoUrl={m.photoUrl} size="lg" ring />
+                <span className="mt-2 w-full truncate text-xs font-semibold text-church-navy" title={m.name}>
+                  {m.name.split(' ')[0]}
+                </span>
+                <span className="mt-0.5 w-full truncate text-[10px] font-medium uppercase tracking-wide text-slate-400">
                   {m.position || 'Membro'}
                 </span>
               </Link>
@@ -810,180 +671,13 @@ export default function Dashboard({ role }: DashboardProps) {
         )}
       </section>
 
-
-      {/* Widget de Aniversariantes do Mês */}
-      <section className="rounded-2xl border border-church-gold/10 bg-white shadow-sm overflow-hidden">
-        <div className="border-b border-church-gold/5 bg-church-navy/5 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="rounded-full bg-church-gold/20 p-1.5 text-church-gold">
-              <Cake className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-serif text-lg font-bold text-church-navy">Aniversariantes do Mês</h2>
-              <p className="text-xs text-church-navy/60">Aniversários da congregação no mês atual</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-church-navy/10 px-3 py-1 text-xs font-bold text-church-navy">
-            {birthdaysThisMonth.length} {birthdaysThisMonth.length === 1 ? 'aniversariante' : 'aniversariantes'}
-          </span>
-        </div>
-
-        <div className="divide-y divide-church-gold/5">
-          {allMembersLoading ? (
-            <div className="p-8 text-center text-church-navy/40">Carregando aniversariantes...</div>
-          ) : allMembersError ? (
-            <div className="flex items-center gap-2 p-8 text-red-500 justify-center">
-              <AlertCircle className="h-5 w-5" />
-              <span>Erro ao carregar aniversariantes: {allMembersError.message}</span>
-            </div>
-          ) : birthdaysThisMonth.length === 0 ? (
-            <div className="p-8 text-center text-church-navy/40 flex flex-col items-center gap-2">
-              <Gift className="h-8 w-8 text-church-navy/15" />
-              <p className="text-sm">Nenhum aniversariante no mês atual.</p>
-            </div>
-          ) : (
-            <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
-              {birthdaysThisMonth.map((member) => (
-                <motion.div
-                  key={member.id}
-                  whileHover={{ y: -2 }}
-                  className={`relative flex flex-col justify-between rounded-xl p-4 border transition-all ${
-                    member.isToday 
-                      ? 'border-church-gold/35 bg-gradient-to-br from-church-gold/5 to-transparent shadow-md shadow-church-gold/5' 
-                      : 'border-church-gold/10 bg-church-cream/5 hover:bg-church-cream/15'
-                  }`}
-                >
-                  {member.isToday && (
-                    <div className="absolute top-3 right-3 flex h-5 items-center gap-1 rounded-full bg-church-gold px-2 text-[10px] font-extrabold uppercase tracking-wider text-church-navy animate-pulse">
-                      Hoje! 🎉
-                    </div>
-                  )}
-                  
-                  <div className="flex items-start gap-3">
-                    <div className={`h-11 w-11 rounded-full border flex items-center justify-center overflow-hidden shrink-0 ${
-                      member.isToday ? 'border-church-gold/52 ring-2 ring-church-gold/22 bg-church-navy/5' : 'border-church-gold/15 bg-church-navy/5'
-                    }`}>
-                      {member.photoUrl ? (
-                        <img src={member.photoUrl} alt={member.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="font-serif font-black text-sm text-church-navy/50">
-                          {member.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('')}
-                        </span>
-                      )}
-                    </div>
-                    
-                    <div className="min-w-0 flex-1">
-                      <h4 className="font-bold text-church-navy truncate text-sm" title={member.name}>
-                        {member.name}
-                      </h4>
-                      <p className="text-xs text-church-navy/60 font-medium font-mono">
-                        {getFormattedDay(member.birthDate)}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                        <span className="inline-block rounded bg-church-navy/5 px-1.5 py-0.5 text-[9px] font-bold text-church-navy/70 uppercase tracking-wide">
-                          {member.position}
-                        </span>
-                        <span className="text-[10px] text-church-navy/40 font-medium">
-                          • {getWeekdayNameThisYear(member.birthDate)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {member.whatsapp && (
-                    <div className="mt-4 pt-3 border-t border-church-gold/5 flex justify-end">
-                      <a
-                        href={getWhatsAppLink(member.name, member.whatsapp, member.isToday)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-transform hover:scale-105 active:scale-95 ${
-                          member.isToday
-                            ? 'bg-church-gold text-church-navy hover:bg-church-gold/90'
-                            : 'bg-church-navy/5 text-church-navy hover:bg-church-navy/10'
-                        }`}
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Parabenizar</span>
-                      </a>
-                    </div>
-                  )}
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {isAdmin && (
-        <section className="rounded-2xl border border-church-gold/10 bg-white shadow-sm overflow-hidden">
-          <div className="border-b border-church-gold/5 bg-church-navy/5 px-6 py-4">
-            <h2 className="font-serif text-lg font-bold text-church-navy">Seus Relatórios Recentes</h2>
-          </div>
-
-          <div className="divide-y divide-church-gold/5">
-            {loading ? (
-              <div className="p-12 text-center text-church-navy/40">Carregando relatórios...</div>
-            ) : error ? (
-              <div className="flex items-center gap-2 p-12 text-red-500 justify-center">
-                <AlertCircle className="h-5 w-5" />
-                <span>Erro ao carregar relatórios: {error.message}</span>
-              </div>
-            ) : reportsValue?.empty ? (
-              <div className="p-12 text-center space-y-4">
-                <div className="flex justify-center">
-                  <FileText className="h-12 w-12 text-church-navy/10" />
-                </div>
-                <p className="text-church-navy/40">Nenhum relatório enviado ainda.</p>
-                <Link
-                  to="/novo-relatorio"
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-church-gold hover:underline"
-                >
-                  Enviar o primeiro agora <ChevronRight className="h-4 w-4" />
-                </Link>
-              </div>
-            ) : (
-              reportsValue?.docs.map((doc) => {
-                const data = doc.data();
-                return (
-                  <div key={doc.id} className="flex items-center justify-between p-6 hover:bg-church-cream/30 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="rounded-full bg-church-navy/5 p-2 text-church-navy">
-                        <Clock className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-church-navy">
-                          Relatório {data.type === 'pastoral' ? 'Pastoral' : 'de Departamento'}
-                        </h3>
-                        <p className="text-sm text-church-navy/60">
-                          {format(new Date(data.year, data.month - 1), 'MMMM yyyy', { locale: ptBR })}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700 uppercase">
-                        {data.status || 'Enviado'}
-                      </span>
-                      <button 
-                        onClick={() => setSelectedReport({ id: doc.id, ...data })}
-                        className="text-church-navy/40 hover:text-church-navy p-2 rounded-full hover:bg-church-navy/5 transition-colors"
-                      >
-                        <Eye className="h-5 w-5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Dízimos e Ofertas via PIX (Comprimido na parte inferior) */}
+      {/* Dízimos e Ofertas via PIX */}
       <PixContributionCard />
 
       {/* Como chegar e mapa */}
       <ChurchAddressMap />
 
+      <Suspense fallback={null}>
       {selectedReport && (
         <ReportDetailModal report={selectedReport} onClose={() => setSelectedReport(null)} />
       )}
@@ -1010,6 +704,100 @@ export default function Dashboard({ role }: DashboardProps) {
           }}
         />
       )}
+      </Suspense>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Componentes visuais reutilizados na tela inicial
+// ---------------------------------------------------------------------------
+
+const cardClass =
+  'rounded-[24px] bg-white p-5 sm:p-6 ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.08)]';
+
+function SectionHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  action
+}: {
+  icon: any;
+  title: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-church-navy text-church-gold shadow-sm">
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate font-serif text-lg font-bold leading-tight text-church-navy">{title}</h2>
+          {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
+        </div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+function HeaderLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center gap-0.5 rounded-full px-3 py-1.5 text-xs font-bold text-church-navy ring-1 ring-slate-200 transition hover:bg-slate-50 hover:ring-church-gold/50"
+    >
+      {children}
+      <ChevronRight className="h-3.5 w-3.5 text-church-gold" />
+    </Link>
+  );
+}
+
+function EmptyState({ icon: Icon, text }: { icon: any; text: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 py-8 text-center">
+      <Icon className="h-7 w-7 text-slate-300" />
+      <p className="text-sm text-slate-400">{text}</p>
+    </div>
+  );
+}
+
+function Avatar({
+  name,
+  photoUrl,
+  size = 'md',
+  highlight = false,
+  ring = false
+}: {
+  name: string;
+  photoUrl?: string | null;
+  size?: 'md' | 'lg';
+  highlight?: boolean;
+  ring?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const dims = size === 'lg' ? 'h-16 w-16 text-lg' : 'h-11 w-11 text-sm';
+  const initials = (name || '')
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  const ringCls = highlight
+    ? 'ring-2 ring-church-gold ring-offset-2 ring-offset-white'
+    : ring
+    ? 'ring-2 ring-church-gold/40 ring-offset-2 ring-offset-white transition group-hover:ring-church-gold'
+    : 'ring-1 ring-slate-200';
+  return (
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-slate-100 to-slate-200 ${dims} ${ringCls}`}>
+      {photoUrl && !failed ? (
+        <img src={photoUrl} alt={name} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} />
+      ) : (
+        <span className="font-serif font-bold text-church-navy/50">{initials}</span>
+      )}
+    </span>
   );
 }

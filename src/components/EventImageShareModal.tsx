@@ -281,7 +281,7 @@ Você e sua amada família são nossos convidados de honra! Venha adorar a Deus 
                 pointerEvents: 'none'
               }}
             >
-              <img src="/logo.png" alt="" style={{ width: '380px', height: '380px', objectFit: 'contain' }} />
+              <img src="/logo-hd.png" alt="" style={{ width: '380px', height: '380px', objectFit: 'contain' }} />
             </div>
 
             {/* Inner Gold Border Accent */}

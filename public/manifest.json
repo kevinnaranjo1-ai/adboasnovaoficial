@@ -5,6 +5,12 @@
   "description": "Aplicativo oficial da AD Boas Novas - Tenda da Promessa. Acompanhe a Bíblia Sagrada, Harpa Cristã, cultos, eventos, departamentos e faça a gestão de membros.",
   "icons": [
     {
+      "src": "/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/logo.png",
       "sizes": "512x512",
       "type": "image/png",
@@ -22,7 +28,10 @@
   "theme_color": "#1a365d",
   "display": "standalone",
   "orientation": "portrait",
-  "categories": ["social", "utilities"],
+  "categories": [
+    "social",
+    "utilities"
+  ],
   "screenshots": [
     {
       "src": "/logo.png",

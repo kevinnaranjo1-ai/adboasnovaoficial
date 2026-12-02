@@ -1050,7 +1050,7 @@ export default function MemberIDCardModal({
                     }}
                   >
                     <img 
-                      src="/logo.png" 
+                      src="/logo-hd.png" 
                       alt="" 
                       style={{ width: '220px', height: '220px', objectFit: 'contain', filter: 'brightness(0) invert(1)' }} 
                     />
@@ -1481,7 +1481,7 @@ export default function MemberIDCardModal({
                     }}
                   >
                     <img 
-                      src="/logo.png" 
+                      src="/logo-hd.png" 
                       alt="" 
                       style={{ width: '180px', height: '180px', objectFit: 'contain' }} 
                     />

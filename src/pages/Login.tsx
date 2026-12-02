@@ -12,6 +12,8 @@ export default function Login() {
   const [isAlreadyInstalled, setIsAlreadyInstalled] = useState<boolean>(false);
   const [showInstructions, setShowInstructions] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'ios' | 'android' | 'desktop'>('ios');
+  const [signingIn, setSigningIn] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -34,6 +36,8 @@ export default function Login() {
   }, []);
 
   const handleLogin = async () => {
+    setLoginError(null);
+    setSigningIn(true);
     try {
       if (Capacitor.isNativePlatform()) {
         const result = await FirebaseAuthentication.signInWithGoogle();
@@ -48,8 +52,14 @@ export default function Login() {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Login failed", error);
+      // Fechar a janela do Google não é erro para mostrar
+      if (error?.code !== 'auth/popup-closed-by-user' && error?.code !== 'auth/cancelled-popup-request') {
+        setLoginError('Não foi possível entrar. Verifique sua conexão e tente novamente.');
+      }
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -80,57 +90,78 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-church-cream p-4">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0b1b2d] p-5">
+      {/* Fundo: gradiente, brilhos e textura sutil */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#10243c] via-[#0b1b2d] to-[#060f1a]" />
+      <div className="pointer-events-none absolute -top-32 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-church-gold/20 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-40 -right-20 h-96 w-96 rounded-full bg-sky-500/10 blur-[120px]" />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.05]"
+        style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }}
+      />
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md space-y-8 rounded-2xl bg-white p-10 shadow-xl border border-church-gold/20"
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+        className="relative z-10 w-full max-w-sm text-center"
       >
-        <div className="text-center space-y-4">
-          <div className="flex justify-center">
-            <div className="rounded-full bg-church-navy/5 p-2">
-              <Logo
-                size={96}
-                className="border-2 border-church-gold/30 shadow-md"
-              />
-            </div>
+        {/* Logo com brilho */}
+        <div className="relative mx-auto mb-7 w-fit">
+          <div className="absolute inset-0 rounded-full bg-church-gold/40 blur-2xl" />
+          <div className="relative rounded-full bg-gradient-to-tr from-church-gold via-amber-200 to-church-gold p-[3px] shadow-2xl">
+            <Logo size={112} className="ring-4 ring-[#0b1b2d]" />
           </div>
-
-          <h1 className="font-serif text-3xl font-bold text-church-navy">
-            AD Boas Novas
-          </h1>
-
-          <p className="text-sm font-medium text-church-navy/60 uppercase tracking-widest">
-            Tenda da Promessa
-          </p>
         </div>
 
-        <div className="space-y-3 pt-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-church-gold/80">Bem-vindo à</p>
+        <h1 className="mt-2 font-serif text-4xl font-bold tracking-tight text-white">AD Boas Novas</h1>
+        <p className="mt-1.5 text-sm font-medium uppercase tracking-[0.2em] text-white/50">Tenda da Promessa</p>
+
+        <blockquote className="mx-auto mt-6 max-w-xs font-serif text-sm italic leading-relaxed text-amber-100/70">
+          “Lâmpada para os meus pés é tua palavra, e luz para o meu caminho.”
+          <span className="mt-1 block font-sans text-[11px] not-italic font-semibold tracking-wide text-church-gold/70">Salmos 119:105</span>
+        </blockquote>
+
+        <div className="mt-9 space-y-3">
           <button
             onClick={handleLogin}
-            className="flex w-full items-center justify-center gap-3 rounded-xl bg-church-navy px-4 py-3.5 font-bold text-white shadow-lg transition-all hover:bg-church-navy/90 hover:shadow-xl active:scale-95 cursor-pointer text-sm"
+            disabled={signingIn}
+            className="flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-4 text-sm font-bold text-[#0b1b2d] shadow-[0_12px_30px_-10px_rgba(0,0,0,0.6)] transition-all hover:bg-white/95 active:scale-[0.98] disabled:opacity-70"
           >
-            <LogIn className="h-5 w-5" />
-            Entrar com Google
+            {signingIn ? (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-[#0b1b2d]" />
+            ) : (
+              <GoogleIcon />
+            )}
+            {signingIn ? 'Entrando...' : 'Entrar com Google'}
           </button>
 
-          {!isAlreadyInstalled && (
-            <button
-              onClick={handleInstallClick}
-              className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-church-gold bg-church-gold/10 hover:bg-church-gold/20 active:scale-95 px-4 py-3 font-black text-church-navy transition-all cursor-pointer text-xs uppercase"
-            >
-              <Download className="h-4.5 w-4.5 text-church-gold shrink-0 animate-bounce" />
-              Instalar Aplicativo Oficial
-            </button>
+          {loginError && (
+            <p className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-medium text-red-200 ring-1 ring-red-400/20">
+              {loginError}
+            </p>
           )}
 
-          {isAlreadyInstalled && (
-            <div className="flex items-center justify-center gap-2 rounded-xl bg-green-50 px-4 py-2 text-xs font-bold text-green-700">
+          {!isAlreadyInstalled ? (
+            <button
+              onClick={handleInstallClick}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-white/[0.06] px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-church-gold ring-1 ring-church-gold/30 backdrop-blur transition-all hover:bg-white/10 active:scale-[0.98]"
+            >
+              <Download className="h-4 w-4 shrink-0" />
+              Instalar Aplicativo Oficial
+            </button>
+          ) : (
+            <div className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/20">
               <Check className="h-4 w-4 shrink-0" />
-              Aplicativo Instalado no Mobile
+              Aplicativo instalado
             </div>
           )}
         </div>
+
+        <p className="mt-10 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/25">
+          Assembleia de Deus • Ministério Boas Novas
+        </p>
       </motion.div>
 
       {/* Instructional Modal Overlay */}
@@ -350,5 +381,15 @@ export default function Login() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+function GoogleIcon() {
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18A11 11 0 0 0 1 12c0 1.77.42 3.45 1.18 4.94l3.66-2.84z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z" />
+    </svg>
   );
 }

@@ -39,17 +39,17 @@ export default function PixContributionCard({
   const [qrSrc, setQrSrc] = useState('/pix_qr.png?v=2');
 
   return (
-    <section className="rounded-2xl border border-church-gold/20 bg-white shadow-sm p-3.5 sm:p-4 space-y-3 overflow-hidden">
+    <section className="rounded-[24px] bg-white ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.08)] p-4 sm:p-5 space-y-3 overflow-hidden">
       {/* Compact Main Banner Row */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         {/* Left: Title & Subtitle */}
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-church-navy text-church-gold shadow-sm shrink-0 mt-0.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-church-navy text-church-gold shadow-sm shrink-0">
             <Heart className="h-4 w-4 fill-church-gold/20" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-serif text-sm font-bold text-church-navy leading-tight">
+              <h3 className="font-serif text-base font-bold text-church-navy leading-tight">
                 Dízimos e Ofertas (PIX)
               </h3>
               <span className="rounded-md bg-church-gold/15 px-1.5 py-0.5 text-[9px] font-bold text-church-navy uppercase border border-church-gold/30 shrink-0">

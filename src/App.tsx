@@ -2,42 +2,43 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import Navbar from './components/layout/Navbar';
 import AdminSidebar from './components/layout/AdminSidebar';
+import BottomNav from './components/layout/BottomNav';
 import Dashboard from './pages/Dashboard';
-import ReportForm from './pages/ReportForm';
-import AdminView from './pages/AdminView';
-import FinanceManagement from './pages/admin/FinanceManagement';
-import MemberManagement from './pages/admin/MemberManagement';
-import WorkerManagement from './pages/admin/WorkerManagement';
-import DepartmentManagement from './pages/admin/DepartmentManagement';
-import CalendarPage from './pages/admin/Calendar';
-import ConstructionManagement from './pages/admin/ConstructionManagement';
-import AttendanceManagement from './pages/admin/AttendanceManagement';
-import EBDManagement from './pages/admin/EBDManagement';
-import AnnouncementSettings from './pages/admin/AnnouncementSettings';
+const ReportForm = lazy(() => import('./pages/ReportForm'));
+const AdminView = lazy(() => import('./pages/AdminView'));
+const FinanceManagement = lazy(() => import('./pages/admin/FinanceManagement'));
+const MemberManagement = lazy(() => import('./pages/admin/MemberManagement'));
+const WorkerManagement = lazy(() => import('./pages/admin/WorkerManagement'));
+const DepartmentManagement = lazy(() => import('./pages/admin/DepartmentManagement'));
+const CalendarPage = lazy(() => import('./pages/admin/Calendar'));
+const ConstructionManagement = lazy(() => import('./pages/admin/ConstructionManagement'));
+const AttendanceManagement = lazy(() => import('./pages/admin/AttendanceManagement'));
+const EBDManagement = lazy(() => import('./pages/admin/EBDManagement'));
+const AnnouncementSettings = lazy(() => import('./pages/admin/AnnouncementSettings'));
 import Login from './pages/Login';
-import CultPhotosGallery from './pages/CultPhotosGallery';
-import Profile from './pages/Profile';
-import Bible from './pages/Bible';
-import Harpa from './pages/Harpa';
-import VideoPage from './pages/VideoPage';
-import PrayerRequests from './pages/PrayerRequests';
-import Studies from './pages/Studies';
-import Notes from './pages/Notes';
-import Businesses from './pages/Businesses';
-import BibleQuizPage from './pages/BibleQuizPage';
-import VisitorManagement from './pages/admin/VisitorManagement';
-import ChildPresentationManagement from './pages/admin/ChildPresentationManagement';
-import ServiceVisitsManagement from './pages/admin/ServiceVisitsManagement';
-import SchedulesPage from './pages/Schedules';
-import MaintenanceManagement from './pages/admin/MaintenanceManagement';
-import ChurchLibrary from './pages/ChurchLibrary';
-import SocialActionPage from './pages/SocialActionPage';
-import DiscipleshipBadgesPage from './pages/DiscipleshipBadgesPage';
-import MemberRegistrationsPage from './pages/admin/MemberRegistrationsPage';
-import RecommendationLetterPage from './pages/admin/RecommendationLetterPage';
+const CultPhotosGallery = lazy(() => import('./pages/CultPhotosGallery'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Bible = lazy(() => import('./pages/Bible'));
+const Harpa = lazy(() => import('./pages/Harpa'));
+const VideoPage = lazy(() => import('./pages/VideoPage'));
+const PrayerRequests = lazy(() => import('./pages/PrayerRequests'));
+const Studies = lazy(() => import('./pages/Studies'));
+const Notes = lazy(() => import('./pages/Notes'));
+const Businesses = lazy(() => import('./pages/Businesses'));
+const BibleQuizPage = lazy(() => import('./pages/BibleQuizPage'));
+const VisitorManagement = lazy(() => import('./pages/admin/VisitorManagement'));
+const ChildPresentationManagement = lazy(() => import('./pages/admin/ChildPresentationManagement'));
+const ServiceVisitsManagement = lazy(() => import('./pages/admin/ServiceVisitsManagement'));
+const SchedulesPage = lazy(() => import('./pages/Schedules'));
+const MaintenanceManagement = lazy(() => import('./pages/admin/MaintenanceManagement'));
+const ChurchLibrary = lazy(() => import('./pages/ChurchLibrary'));
+const SocialActionPage = lazy(() => import('./pages/SocialActionPage'));
+const DiscipleshipBadgesPage = lazy(() => import('./pages/DiscipleshipBadgesPage'));
+const MemberRegistrationsPage = lazy(() => import('./pages/admin/MemberRegistrationsPage'));
+const RecommendationLetterPage = lazy(() => import('./pages/admin/RecommendationLetterPage'));
 import { Loader2, MessageCircle } from 'lucide-react';
 import { requestNotificationPermission, createNewMemberNotification, checkAndSendBirthdayNotifications } from './lib/notifications';
 import { pingPushServer } from './lib/pushSubscription';
@@ -189,7 +190,8 @@ export default function App() {
             />
           )}
           
-          <main className={`flex-1 overflow-y-auto ${user ? "p-4 lg:p-8" : ""}`}>
+          <main className={`flex-1 overflow-y-auto ${user ? "p-4 pb-28 lg:p-8" : ""}`}>
+            <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route 
                 path="/login" 
@@ -366,6 +368,7 @@ export default function App() {
 
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
+            </Suspense>
 
             {/* Rodapé Oficial do Ministério */}
             <footer className="mt-12 rounded-3xl bg-church-navy p-6 sm:p-8 border border-church-gold/20 text-white shadow-xl relative overflow-hidden">
@@ -402,8 +405,19 @@ export default function App() {
           </main>
         </div>
       </div>
+      {user && (
+        <BottomNav onMenuClick={() => setSidebarOpen(true)} showMenu={Boolean(showSidebar)} />
+      )}
       <GlobalMiniPlayer />
     </Router>
   </MiniPlayerProvider>
+  );
+}
+
+function PageLoader() {
+  return (
+    <div className="flex min-h-[50vh] w-full items-center justify-center">
+      <Loader2 className="h-8 w-8 animate-spin text-church-gold" />
+    </div>
   );
 }

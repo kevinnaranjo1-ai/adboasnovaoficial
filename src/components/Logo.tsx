@@ -24,7 +24,7 @@ export default function Logo({ className = '', size = 48, variant = 'standard' }
 
   return (
     <img
-      src="/logo.png?v=3"
+      src={size <= 96 ? "/logo-192.png?v=4" : "/logo.png?v=4"}
       alt="Logo AD Boas Novas"
       onError={() => setImgError(true)}
       referrerPolicy="no-referrer"

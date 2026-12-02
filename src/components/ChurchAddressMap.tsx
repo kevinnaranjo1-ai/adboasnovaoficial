@@ -26,7 +26,7 @@ export default function ChurchAddressMap() {
     <motion.section
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
-      className="overflow-hidden rounded-2xl border border-church-gold/10 bg-white p-4 shadow-sm"
+      className="overflow-hidden rounded-[24px] bg-white ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.08)] p-5 sm:p-6"
       id="localizacao-e-endereco"
     >
       <div className="grid gap-4 md:grid-cols-12 md:items-center">
@@ -34,11 +34,11 @@ export default function ChurchAddressMap() {
         {/* Left Side: Address Info and GPS shortcuts */}
         <div className="md:col-span-6 lg:col-span-5 space-y-3">
           <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-church-gold/15 p-1.5 text-church-gold">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-church-navy text-church-gold shadow-sm">
               <MapPin className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-serif text-sm font-bold text-church-navy">Nosso Endereço</h3>
+              <h3 className="font-serif text-lg font-bold text-church-navy leading-tight">Nosso Endereço</h3>
               <p className="font-mono text-[10px] uppercase tracking-wider text-church-navy/50">Tenda da Promessa</p>
             </div>
           </div>

@@ -47,10 +47,10 @@ export default function DiscipleshipDashboardWidget({ userId, userName }: Discip
     : 100;
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-church-gold/25 bg-gradient-to-br from-white via-amber-50/20 to-white shadow-sm p-4 sm:p-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-church-gold/15 pb-4">
+    <section className="relative overflow-hidden rounded-[24px] bg-white ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.08)] p-5 sm:p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-400 to-church-gold p-0.5 shadow-md shrink-0">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-400 to-church-gold p-0.5 shadow-sm shrink-0">
             <div className="h-full w-full bg-church-navy rounded-[14px] flex items-center justify-center text-church-gold">
               <Award className="h-6 w-6 text-church-gold" />
             </div>

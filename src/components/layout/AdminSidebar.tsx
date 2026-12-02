@@ -5,7 +5,7 @@ import {
   Heart, BookOpen, FileText, Hammer, 
   Calendar, X, Camera, Download, Share2, Check, User, Music, Instagram, ClipboardList,
   Smartphone, Share, Plus, MoreVertical, Youtube, Baby, Store, RefreshCw, Brain, Sparkles, Wrench,
-  Library, HeartHandshake, Award, Hash, CreditCard
+  Library, HeartHandshake, Award, Hash, CreditCard, ChevronDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Logo from '../Logo';
@@ -172,6 +172,50 @@ export default function AdminSidebar({ role, onClose }: SidebarProps) {
     { icon: Smartphone, label: 'Notificações & Avisos', path: '/admin/avisos', roles: ['admin', 'pastor', 'pastora', 'leader', 'obreiro', 'presbítero', 'missionário', 'missionária', 'diácono', 'evangelista', 'diaconisa', 'secretária', 'tesoureira', 'porteiro zelador', 'apoio', 'mídia social'] },
   ];
 
+
+  // Agrupamento do menu em seções
+  const GROUPS: Array<{ id: string; label: string; paths: string[] }> = [
+    { id: 'principal', label: 'Principal', paths: ['/', '/admin/agenda', '/admin/escalas', '/perfil'] },
+    { id: 'espiritual', label: 'Vida Espiritual', paths: ['/biblia', '/harpa', '/oracao', '/estudos', '/discipulado', '/quiz', '/videos', '/anotacoes'] },
+    { id: 'comunidade', label: 'Comunidade', paths: ['/admin/galeria', '/admin/membros', '/empreendimentos', '/biblioteca', '/acao-social', '/admin/manutencao'] },
+    { id: 'ministerio', label: 'Ministério', paths: ['/admin/visitantes', '/admin/visitas-cultos', '/admin/apresentacao-criancas', '/admin/presenca', '/admin/ebd', '/admin/obreiros', '/admin/avisos'] },
+    { id: 'admin', label: 'Administração', paths: ['/admin', '/admin/financeiro', '/admin/registros', '/admin/cartas', '/admin/espiritual', '/admin/departamentos', '/admin/pastoral', '/admin/construcao'] },
+  ];
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('sidebar_open_groups');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { principal: true, espiritual: true };
+  });
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups(prev => {
+      const next = { ...prev, [id]: !prev[id] };
+      try { localStorage.setItem('sidebar_open_groups', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const visibleItems = menuItems.filter(item => {
+    const normRole = (role || '').trim().toLowerCase();
+    const isSuperAdmin = auth.currentUser?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com';
+    if (isSuperAdmin) return true;
+    return item.roles.some(r => r.toLowerCase() === normRole);
+  });
+
+  const groupedMenu = GROUPS.map(g => ({
+    ...g,
+    items: g.paths
+      .map(path => visibleItems.find(i => i.path === path))
+      .filter(Boolean) as typeof menuItems
+  })).filter(g => g.items.length > 0);
+
+  // Itens fora de qualquer grupo (segurança: nunca somem do menu)
+  const ungrouped = visibleItems.filter(i => !GROUPS.some(g => g.paths.includes(i.path)));
+  if (ungrouped.length) groupedMenu.push({ id: 'outros', label: 'Outros', paths: [], items: ungrouped });
+
   if (!showSidebar) return null;
 
   return (
@@ -194,82 +238,91 @@ export default function AdminSidebar({ role, onClose }: SidebarProps) {
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto space-y-1 px-4 py-4 min-h-0 scrollbar-thin scrollbar-thumb-white/10">
-        {menuItems.filter(item => {
-          const normRole = (role || '').trim().toLowerCase();
-          const isSuperAdmin = auth.currentUser?.email?.toLowerCase() === 'kevinnaranjo1@gmail.com';
-          if (isSuperAdmin) return true;
-          return item.roles.some(r => r.toLowerCase() === normRole);
-        }).map((item) => {
-          const isActive = location.pathname === item.path;
+      <nav className="flex-1 overflow-y-auto px-3 py-2 min-h-0 scrollbar-thin scrollbar-thumb-white/10">
+        {groupedMenu.map((group) => {
+          const hasActive = group.items.some(i => i.path === location.pathname);
+          const isOpen = group.id === 'principal' || hasActive || !!openGroups[group.id];
           return (
-            <Link
-              key={item.path}
-              to={item.path}
-              onClick={onClose}
-              className={`group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
-                isActive 
-                  ? 'bg-church-gold/10 text-church-gold shadow-sm' 
-                  : 'text-white/60 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <item.icon className={`h-5 w-5 transition-colors ${isActive ? 'text-church-gold' : 'group-hover:text-white'}`} />
-              {item.label}
-              {isActive && (
-                <motion.div 
-                  layoutId="activeTab"
-                  className="ml-auto h-1.5 w-1.5 rounded-full bg-church-gold"
-                />
+            <div key={group.id} className="mb-1">
+              {group.id !== 'principal' && (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className="flex w-full items-center justify-between rounded-lg px-3 pb-1.5 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-white/35 hover:text-white/60 transition-colors"
+                  aria-expanded={isOpen}
+                >
+                  <span>{group.label}</span>
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+                </button>
               )}
-            </Link>
+              {isOpen && (
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        onClick={onClose}
+                        className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all ${
+                          isActive
+                            ? 'bg-white/[0.08] text-white ring-1 ring-church-gold/30'
+                            : 'text-white/60 hover:bg-white/5 hover:text-white'
+                        }`}
+                      >
+                        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                          isActive ? 'bg-church-gold text-church-navy' : 'bg-white/[0.04] text-white/60 group-hover:text-church-gold'
+                        }`}>
+                          <item.icon className="h-4 w-4" />
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                        {isActive && (
+                          <motion.div layoutId="activeTab" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-church-gold" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
 
-      {/* Botões do Aplicativo (Instalar e Compartilhar) na Lateral */}
-      <div className="px-4 py-3 border-t border-white/5 space-y-2 shrink-0">
+      {/* Ações do aplicativo */}
+      <div className="shrink-0 space-y-2 border-t border-white/5 px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         {!isInstalled && (
           <button
             onClick={handleInstallClick}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-church-gold hover:bg-church-gold/90 text-church-navy py-2.5 px-4 text-xs font-bold transition-all shadow active:scale-95 cursor-pointer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-church-gold py-2.5 px-4 text-xs font-bold text-church-navy shadow transition-all hover:brightness-105 active:scale-95"
           >
             <Download className="h-4 w-4 shrink-0" />
             <span>Instalar Aplicativo</span>
           </button>
         )}
-        <button
-          onClick={handleShareClick}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 text-church-gold hover:text-white py-2.5 px-4 text-xs font-bold border border-church-gold/15 transition-all active:scale-95 cursor-pointer"
-        >
-          <Share2 className="h-4 w-4 shrink-0" />
-          <span>Compartilhar Aplicativo</span>
-        </button>
-
-        <button
-          onClick={handleForceUpdateApp}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 py-2.5 px-4 text-xs font-bold border border-amber-500/20 transition-all active:scale-95 cursor-pointer"
-          title="Forçar atualização do aplicativo"
-        >
-          <RefreshCw className="h-4 w-4 shrink-0" />
-          <span>Atualizar Versão</span>
-        </button>
-
-        <a
-          href="https://www.instagram.com/ad.tenda.da.promessa?igsh=dGF0YWIydTVpcml5"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 hover:text-pink-300 py-2.5 px-4 text-xs font-bold border border-pink-500/15 transition-all active:scale-95 cursor-pointer"
-        >
-          <Instagram className="h-4 w-4 shrink-0" />
-          <span>Seguir no Instagram</span>
-        </a>
-      </div>
-
-      <div className="p-6 text-center shrink-0 border-t border-white/5 bg-white/[0.01]">
-        <div className="rounded-2xl bg-white/5 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Ministério</p>
-          <p className="mt-1 text-sm font-bold text-white/80">Assembleia de Deus</p>
+        <div className="grid grid-cols-3 gap-2">
+          <button onClick={handleShareClick} title="Compartilhar aplicativo" className="flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2 text-[10px] font-semibold text-white/70 ring-1 ring-white/5 transition hover:bg-white/10 hover:text-white active:scale-95">
+            <Share2 className="h-4 w-4 text-church-gold" />
+            Compartilhar
+          </button>
+          <button onClick={handleForceUpdateApp} title="Forçar atualização do aplicativo" className="flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2 text-[10px] font-semibold text-white/70 ring-1 ring-white/5 transition hover:bg-white/10 hover:text-white active:scale-95">
+            <RefreshCw className="h-4 w-4 text-amber-300" />
+            Atualizar
+          </button>
+          <a
+            href="https://www.instagram.com/ad.tenda.da.promessa?igsh=dGF0YWIydTVpcml5"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Seguir no Instagram"
+            className="flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2 text-[10px] font-semibold text-white/70 ring-1 ring-white/5 transition hover:bg-white/10 hover:text-white active:scale-95"
+          >
+            <Instagram className="h-4 w-4 text-pink-400" />
+            Instagram
+          </a>
         </div>
+        <p className="pt-1 text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-white/25">
+          Assembleia de Deus • Boas Novas
+        </p>
       </div>
 
       {/* Compartilhar Toast feedback */}

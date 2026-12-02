@@ -63,7 +63,7 @@ export default function VerseOfTheDay() {
   };
 
   return (
-    <section className="bg-gradient-to-br from-church-navy via-slate-900 to-church-navy rounded-3xl p-5 sm:p-6 text-white border border-church-gold/20 shadow-lg relative overflow-hidden text-left">
+    <section className="bg-gradient-to-br from-[#10243c] via-[#0b1b2d] to-[#081421] rounded-[24px] p-5 sm:p-6 text-white ring-1 ring-white/5 shadow-[0_20px_50px_-24px_rgba(11,27,45,0.6)] relative overflow-hidden text-left">
       {/* Decorative background icon */}
       <div className="absolute right-0 top-0 opacity-5 text-church-gold pointer-events-none p-2">
         <BookOpen className="w-48 h-48 -mr-8 -mt-8" />
@@ -73,7 +73,7 @@ export default function VerseOfTheDay() {
         {/* Top Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-church-gold/15 text-church-gold border border-church-gold/30">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-church-gold/15 text-church-gold ring-1 ring-church-gold/30">
               <Sparkles className="h-4 w-4" />
             </div>
             <span className="text-xs font-black uppercase tracking-widest text-church-gold font-serif">

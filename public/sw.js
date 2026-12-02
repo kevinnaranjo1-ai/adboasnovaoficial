@@ -101,7 +101,7 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-const CACHE_NAME = 'boas-novas-v3.6.0-logo-update-force';
+const CACHE_NAME = 'boas-novas-v3.7.0-visual-novo';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

@@ -14,3 +14,14 @@
 body {
   @apply bg-church-cream text-church-navy font-sans;
 }
+
+/* Celular: a barra inferior ocupa ~4.5rem; avisos flutuantes sobem acima dela */
+@media (max-width: 1023px) {
+  body.has-bottom-nav .fixed.bottom-4,
+  body.has-bottom-nav .fixed.bottom-6 {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+  body.has-bottom-nav .fixed.bottom-20 {
+    bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+}
