@@ -111,8 +111,16 @@ export async function createReportNotification(
     const docRef = await addDoc(collection(db, 'notifications'), notificationPayload);
     console.log('Notificação criada com sucesso no banco de dados:', docRef.id);
 
-    // Se o navegador suportar Push nativo do FCM e houver tokens, envia via requisição HTTP
-    // (Opcional: Simulamos recepção local no cliente se estiver aberto)
+    // Dispara push para pastores/admins mesmo com app fechado
+    await sendPushNotificationToMembers({
+      title,
+      body,
+      url: '/admin',
+      targetGroup: 'lideranca',
+      targetRoles,
+      category: 'relatorio'
+    });
+
     await sendSystemNotification(title, body, '/admin');
 
     return docRef.id;
@@ -150,6 +158,16 @@ export async function createNewMemberNotification(
 
     const docRef = await addDoc(collection(db, 'notifications'), notificationPayload);
     console.log('Notificação de cadastro criada com sucesso no banco de dados:', docRef.id);
+
+    // Dispara push para pastores/admins mesmo com app fechado
+    await sendPushNotificationToMembers({
+      title,
+      body,
+      url: '/admin',
+      targetGroup: 'lideranca',
+      targetRoles,
+      category: 'cadastro'
+    });
 
     await sendSystemNotification(title, body, '/admin');
 
@@ -292,7 +310,15 @@ export async function createEBDMaterialNotification(
  
     const docRef = await addDoc(collection(db, 'notifications'), notificationPayload);
     console.log('Notificação de material EBD criada no banco de dados:', docRef.id);
- 
+
+    // Dispara push para os membros mesmo com app fechado
+    await sendPushNotificationToMembers({
+      title,
+      body,
+      url: '/admin/ebd',
+      category: 'ebd'
+    });
+
     await sendSystemNotification(title, body, '/admin/ebd');
  
     return docRef.id;
@@ -440,6 +466,14 @@ export async function createBirthdayNotification(
 
     const docRef = await addDoc(collection(db, 'notifications'), notificationPayload);
     console.log('Notificação de aniversário criada:', docRef.id);
+
+    // Dispara push para os membros mesmo com app fechado
+    await sendPushNotificationToMembers({
+      title,
+      body,
+      url: '/',
+      category: 'aniversario'
+    });
 
     await sendSystemNotification(title, body, `/admin/membros?highlight=${birthdayPersonId}`);
 

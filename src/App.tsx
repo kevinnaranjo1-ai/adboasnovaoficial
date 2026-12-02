@@ -40,6 +40,7 @@ import MemberRegistrationsPage from './pages/admin/MemberRegistrationsPage';
 import RecommendationLetterPage from './pages/admin/RecommendationLetterPage';
 import { Loader2, MessageCircle } from 'lucide-react';
 import { requestNotificationPermission, createNewMemberNotification, checkAndSendBirthdayNotifications } from './lib/notifications';
+import { pingPushServer } from './lib/pushSubscription';
 import { MiniPlayerProvider } from './context/MiniPlayerContext';
 import { GlobalMiniPlayer } from './components/common/GlobalMiniPlayer';
 import { canAccessRegistrosAndCartas } from './lib/utils';
@@ -91,8 +92,19 @@ export default function App() {
               setUserRole(data.role);
             }
           }
-          // Request permission for push notifications
-          requestNotificationPermission(user.uid);
+          // Acorda o servidor de push (Render) para que os envios não falhem por "sono"
+          pingPushServer();
+
+          // Request permission for push notifications (com o cargo correto, para
+          // que pastores/admins recebam os avisos direcionados à liderança)
+          const currentRole = userSnap.exists()
+            ? (userSnap.data().role ||
+               (user.email?.toLowerCase() === 'kevinnaranjo1@gmail.com' ? 'admin' : 'membro'))
+            : (user.email?.toLowerCase() === 'kevinnaranjo1@gmail.com' ? 'admin' : 'membro');
+          requestNotificationPermission(
+            { uid: user.uid, email: user.email, displayName: user.displayName },
+            currentRole
+          );
           
           // Check and send birthday notifications
           checkAndSendBirthdayNotifications();

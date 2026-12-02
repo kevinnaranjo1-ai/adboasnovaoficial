@@ -14,24 +14,30 @@ import {
 const DEFAULT_VAPID_PUBLIC_KEY = 
   'BECPa8laam2Gd7V0BCBuSLS1llLKl5BdFuV5VftiQMQ8bBroU3yior4pFOdXdku5mpv6uG44oqqkt6DOzwAkx18';
 
-// Permite usar o backend em execução atual ou o servidor no Render com fallback
+// Domínio oficial: o envio de push roda no Cloudflare Pages Functions (pasta /functions),
+// no mesmo domínio do site, sem "dormir".
+const PRODUCTION_ORIGIN = 'https://www.adboasnovastdp.com.br';
+// Servidor antigo (Render), usado só como reserva caso o Cloudflare falhe.
+const LEGACY_PUSH_SERVER = 'https://adboasnovaoficial.onrender.com';
+
 export function getPushServerBaseUrl(): string {
   if (typeof window !== 'undefined') {
-    // Se o app estiver aberto em qualquer host onde o backend express está servindo ou proxying
+    const { hostname, port } = window.location;
     if (
-      window.location.hostname.includes('onrender.com') ||
-      window.location.port === '3000' ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1'
+      hostname.endsWith('adboasnovastdp.com.br') || // site oficial (Cloudflare)
+      hostname.endsWith('.pages.dev') ||            // previews do Cloudflare Pages
+      hostname.includes('onrender.com') ||
+      port === '3000'                               // npm run dev (server.ts)
     ) {
       return '';
     }
   }
-  return 'https://adboasnovaoficial.onrender.com';
+  // App Android (Capacitor), outros hosts: usa o domínio oficial
+  return PRODUCTION_ORIGIN;
 }
 
 /**
- * Acorda o servidor no Render caso esteja no modo "Sleep" (Free Tier)
+ * Verifica se o servidor de push responde (e acorda o Render, se for o caso)
  */
 export async function pingPushServer(): Promise<boolean> {
   try {
@@ -41,6 +47,44 @@ export async function pingPushServer(): Promise<boolean> {
   } catch (e) {
     return false;
   }
+}
+
+/**
+ * Envia um POST JSON para o servidor de push. Tenta primeiro o Cloudflare
+ * (mesmo domínio); se falhar, usa o servidor antigo no Render como reserva.
+ */
+async function postToPushServer(path: string, requestBody: string): Promise<Response> {
+  const post = (base: string) => fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: requestBody
+  });
+
+  const isJson = (res: Response) => (res.headers.get('content-type') || '').includes('application/json');
+
+  try {
+    const res = await post(getPushServerBaseUrl());
+    // Resposta HTML = a rota /api não existe neste host (ex.: Functions não publicadas)
+    if (isJson(res) && res.status < 500) return res;
+    console.warn(`[Push] Servidor principal respondeu ${res.status}; usando reserva (Render).`);
+  } catch (err) {
+    console.warn('[Push] Servidor principal indisponível; usando reserva (Render):', err);
+  }
+
+  try {
+    return await post(LEGACY_PUSH_SERVER);
+  } catch (err) {
+    // O Render gratuito pode estar "dormindo": acorda e tenta mais uma vez
+    await fetch(`${LEGACY_PUSH_SERVER}/api/health`).catch(() => null);
+    return await post(LEGACY_PUSH_SERVER);
+  }
+}
+
+async function postPushBatch(requestBody: string): Promise<{ sentCount: number; expiredEndpoints: string[] }> {
+  const res = await postToPushServer('/api/push/send', requestBody);
+  if (!res.ok) throw new Error(`Falha no servidor push: ${res.status}`);
+  const data = await res.json();
+  return { sentCount: data.sentCount || 0, expiredEndpoints: data.expiredEndpoints || [] };
 }
 
 /**
@@ -333,54 +377,44 @@ export async function sendPushNotificationToMembers(payload: SendPushPayload): P
 
     console.log(`[Push] Encontrados ${subscriptions.length} aparelhos para receber o push.`);
 
-    // 2. Registra no histórico de notificações do Firestore
-    try {
-      await addDoc(collection(db, 'notifications'), {
-        title,
-        body,
-        type: 'push_broadcast',
-        targetGroup,
-        roles: targetRoles,
-        category,
-        targetUrl: url,
-        senderName,
-        senderId,
-        readBy: [],
-        recipientsCount: subscriptions.length,
-        createdAt: serverTimestamp()
-      });
-    } catch (dbErr) {
-      console.warn('[Push] Erro ao salvar histórico no banco:', dbErr);
-    }
+    // 2. O histórico no Firestore já é gravado por quem chama esta função
+    // (create*Notification), então não duplicamos o registro aqui.
 
     if (subscriptions.length === 0) {
       return { success: true, sentCount: 0, totalSubscribers: 0 };
     }
 
-    // 3. Envia para a rota backend Express que dispara WebPush com VAPID
-    const baseUrl = getPushServerBaseUrl();
-    const response = await fetch(`${baseUrl}/api/push/send`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    // 3. Envia para a rota /api/push/send (Cloudflare), em lotes,
+    //    pois o plano gratuito do Cloudflare limita ~50 envios por chamada.
+    const BATCH_SIZE = 40;
+    const tag = `adbn-${Date.now()}`;
+    const batches: typeof subscriptions[] = [];
+    for (let i = 0; i < subscriptions.length; i += BATCH_SIZE) {
+      batches.push(subscriptions.slice(i, i + BATCH_SIZE));
+    }
+
+    const results = await Promise.all(batches.map(async (batch) => {
+      const requestBody = JSON.stringify({
         title,
         body,
         url,
         category,
-        tag: `adbn-${Date.now()}`,
-        subscriptions: subscriptions.map(s => ({
-          endpoint: s.endpoint,
-          keys: s.keys,
-          userId: s.userId
-        }))
-      })
-    });
+        tag,
+        subscriptions: batch.map(s => ({ endpoint: s.endpoint, keys: s.keys, userId: s.userId }))
+      });
+      try {
+        return await postPushBatch(requestBody);
+      } catch (err) {
+        console.error('[Push] Falha ao enviar lote:', err);
+        return { sentCount: 0, expiredEndpoints: [] as string[] };
+      }
+    }));
 
-    if (!response.ok) {
-      throw new Error(`Falha no servidor push: ${response.statusText}`);
-    }
-
-    const result = await response.json();
+    const result = {
+      sentCount: results.reduce((n, r) => n + (r.sentCount || 0), 0),
+      expiredEndpoints: results.flatMap(r => r.expiredEndpoints || [])
+    };
+    console.log(`[Push] Enviados ${result.sentCount} de ${subscriptions.length} aparelhos.`);
 
     // 4. Limpa tokens expirados retornados pelo servidor
     if (result.expiredEndpoints && Array.isArray(result.expiredEndpoints) && result.expiredEndpoints.length > 0) {
@@ -426,21 +460,16 @@ export async function sendTestPushToSelf(
     const p256dh = btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(rawP256dh))));
     const auth = btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(rawAuth))));
 
-    const baseUrl = getPushServerBaseUrl();
-    const res = await fetch(`${baseUrl}/api/push/test`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subscription: {
-          endpoint: subscription.endpoint,
-          keys: { p256dh, auth }
-        },
-        title: '🔔 AD Boas Novas - Notificação Ativa!',
-        body: 'Parabéns! Suas notificações push estão funcionando mesmo com o aplicativo fechado.',
-        url: '/',
-        delaySeconds
-      })
-    });
+    const res = await postToPushServer('/api/push/test', JSON.stringify({
+      subscription: {
+        endpoint: subscription.endpoint,
+        keys: { p256dh, auth }
+      },
+      title: '🔔 AD Boas Novas - Notificação Ativa!',
+      body: 'Parabéns! Suas notificações push estão funcionando mesmo com o aplicativo fechado.',
+      url: '/',
+      delaySeconds
+    }));
 
     const data = await res.json();
     return {
