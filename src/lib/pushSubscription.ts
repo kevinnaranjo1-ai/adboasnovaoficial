@@ -314,6 +314,18 @@ export interface SendPushPayload {
   senderName?: string;
   senderId?: string;
   excludeUserId?: string;
+  /** Envia só para estas pessoas (por e-mail e/ou nome). Se vazio, segue as regras de grupo/cargo. */
+  targetPeople?: { emails?: string[]; names?: string[] };
+}
+
+/** Normaliza nomes para comparação: minúsculas, sem acentos e espaços extras */
+export function normalizePersonName(name: string): string {
+  return (name || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -334,8 +346,13 @@ export async function sendPushNotificationToMembers(payload: SendPushPayload): P
       category = 'geral',
       senderName = 'Liderança',
       senderId = '',
-      excludeUserId
+      excludeUserId,
+      targetPeople
     } = payload;
+
+    const targetEmails = new Set((targetPeople?.emails || []).map(e => e.toLowerCase().trim()).filter(Boolean));
+    const targetNames = new Set((targetPeople?.names || []).map(normalizePersonName).filter(Boolean));
+    const hasPeopleFilter = !!targetPeople;
 
     // 1. Busca assinaturas ativas no Firestore
     const subsRef = collection(db, 'push_subscriptions');
@@ -358,7 +375,11 @@ export async function sendPushNotificationToMembers(payload: SendPushPayload): P
         }
 
         let matches = true;
-        if (targetRoles && targetRoles.length > 0 && targetGroup !== 'todos') {
+        if (hasPeopleFilter) {
+          const email = (data.userEmail || '').toLowerCase().trim();
+          const name = normalizePersonName(data.userName || '');
+          matches = (!!email && targetEmails.has(email)) || (!!name && targetNames.has(name));
+        } else if (targetRoles && targetRoles.length > 0 && targetGroup !== 'todos') {
           const userRole = (data.userRole || 'membro').toLowerCase();
           matches = targetRoles.some(r => r.toLowerCase() === userRole);
         }

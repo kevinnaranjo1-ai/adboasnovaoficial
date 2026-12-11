@@ -3,7 +3,7 @@ import {
   Sparkles, Wrench, Shield, Plus, Search, Filter, Calendar, Clock, 
   MapPin, CheckCircle2, AlertTriangle, AlertCircle, RefreshCw, Trash2, 
   Edit3, Phone, Check, ChevronRight, Download, Users, X, ArrowUpRight, 
-  Mic, Volume2, Tv, Wind, Zap, Disc, FileText, CheckSquare, Square
+  Mic, Volume2, Tv, Wind, Zap, Disc, FileText, CheckSquare, Square, CalendarRange
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { 
@@ -17,6 +17,17 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
+import { normalizePersonName } from '../../lib/pushSubscription';
+import {
+  DEFAULT_CLEANING_AREAS,
+  DEFAULT_TASKS_BY_AREA,
+  getScheduleTeam,
+  parseTeamInput,
+  notifyCleaningTeams,
+  downloadMonthlyCleaningPDF,
+  monthLabel
+} from '../../lib/cleaning';
+import MonthlyScheduleGenerator from '../../components/cleaning/MonthlyScheduleGenerator';
 
 export interface AssetEquipment {
   id: string;
@@ -45,11 +56,11 @@ export interface CleaningSchedule {
   id: string;
   title: string;
   date: string; // YYYY-MM-DD
-  time: string; // HH:mm
+  time?: string; // (legado) não é mais usado
   targetService: string; // ex: "Culto de Domingo 18h", "Culto de Ensino", "Vigília", etc.
-  leaderName: string;
-  leaderPhone?: string;
-  teamMembers: string[];
+  leaderName?: string; // (legado) não é mais usado — escalas antigas
+  leaderPhone?: string; // (legado)
+  teamMembers: string[]; // Equipe encarregada
   areas: string[]; // "Nave do Templo / Altar", "Banheiros", "Sala das Crianças", "Cozinha", etc.
   checklist: CleaningChecklistItem[];
   status: 'Agendada' | 'Em andamento' | 'Concluída' | 'Cancelada';
@@ -75,28 +86,6 @@ const ASSET_CATEGORIES = [
   'Outros'
 ];
 
-const DEFAULT_CLEANING_AREAS = [
-  'Altar e Púlpito',
-  'Nave do Templo e Cadeiras',
-  'Banheiros Masculino e Feminino',
-  'Sala das Crianças / Kids',
-  'Cabine de Som e Mídia',
-  'Entrada / Calçada / Portaria',
-  'Cozinha / Refeitório',
-  'Bebedouros e Corredores'
-];
-
-const DEFAULT_TASKS_BY_AREA: Record<string, string[]> = {
-  'Altar e Púlpito': ['Varrer e passar pano no altar', 'Limpar púlpito e mesa de apoio', 'Aspirar ou organizar tapete'],
-  'Nave do Templo e Cadeiras': ['Alinhar e higienizar cadeiras', 'Varrer e passar pano perfumado no piso', 'Recolher papéis e garrafas'],
-  'Banheiros Masculino e Feminino': ['Lavar pias e vasos sanitários', 'Repor papel higiênico, toalha e sabonete', 'Esvaziar lixeiras e trocar sacos'],
-  'Sala das Crianças / Kids': ['Organizar brinquedos e mesinhas', 'Higienizar tatame/colchonetes', 'Varrer e passar pano'],
-  'Cabine de Som e Mídia': ['Tirar poeira das mesas e computadores', 'Organizar cabos e guardar microfones'],
-  'Entrada / Calçada / Portaria': ['Varrer calçada e rampa de acesso', 'Limpar vidros e portas de entrada'],
-  'Cozinha / Refeitório': ['Lavar louças e secar bancadas', 'Esvaziar lixeiras', 'Limpar fogão e geladeira'],
-  'Bebedouros e Corredores': ['Higienizar torneiras dos bebedouros', 'Limpar pingadeiras e piso ao redor']
-};
-
 export default function MaintenanceManagement({ role }: MaintenancePageProps) {
   const [user] = useAuthState(auth);
   const [activeTab, setActiveTab] = useState<'cleaning' | 'inventory'>('cleaning');
@@ -110,6 +99,9 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
   // Cleaning Schedules State
   const [schedules, setSchedules] = useState<CleaningSchedule[]>([]);
   const [scheduleStatusFilter, setScheduleStatusFilter] = useState('Todos');
+  const [scheduleMonth, setScheduleMonth] = useState(() => format(new Date(), 'yyyy-MM')); // '' = todos os meses
+  const [isMonthGeneratorOpen, setIsMonthGeneratorOpen] = useState(false);
+  const [monthCreatedToast, setMonthCreatedToast] = useState<string | null>(null);
 
   // Loading & Modals
   const [loading, setLoading] = useState(true);
@@ -120,7 +112,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
   const [deleteItem, setDeleteItem] = useState<{ id: string; type: 'asset' | 'schedule'; name: string } | null>(null);
 
   // Members list for suggestions
-  const [membersList, setMembersList] = useState<{ id: string; name: string; phone?: string; department?: string }[]>([]);
+  const [membersList, setMembersList] = useState<{ id: string; name: string; phone?: string; email?: string; department?: string }[]>([]);
 
   // Permission: pastor, pastora, admin, porteiro zelador, obreiro, diácono
   const canManage = useMemo(() => {
@@ -148,10 +140,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
   const [scheduleForm, setScheduleForm] = useState({
     title: 'Limpeza Geral para o Culto de Domingo',
     date: format(new Date(), 'yyyy-MM-dd'),
-    time: '09:00',
     targetService: 'Culto de Domingo (18h)',
-    leaderName: '',
-    leaderPhone: '',
     teamMembersInput: '',
     selectedAreas: ['Altar e Púlpito', 'Nave do Templo e Cadeiras', 'Banheiros Masculino e Feminino'] as string[],
     observations: ''
@@ -191,6 +180,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
         id: d.id,
         name: d.data().name || '',
         phone: d.data().whatsapp || d.data().phone || '',
+        email: d.data().email || '',
         department: d.data().department || ''
       }));
       setMembersList(mList);
@@ -218,11 +208,18 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
 
   // Filtered Schedules
   const filteredSchedules = useMemo(() => {
-    return schedules.filter(s => {
-      if (scheduleStatusFilter === 'Todos') return true;
-      return s.status === scheduleStatusFilter;
-    });
-  }, [schedules, scheduleStatusFilter]);
+    return schedules
+      .filter(s => !scheduleMonth || (s.date || '').startsWith(scheduleMonth))
+      .filter(s => scheduleStatusFilter === 'Todos' || s.status === scheduleStatusFilter)
+      // por mês: em ordem de data (1º ao 31); todos os meses: mais recentes primeiro
+      .sort((x, y) => (scheduleMonth ? x.date.localeCompare(y.date) : y.date.localeCompare(x.date)));
+  }, [schedules, scheduleStatusFilter, scheduleMonth]);
+
+  // Datas que já têm escala (para o gerador mensal não duplicar)
+  const existingScheduleDates = useMemo(
+    () => new Set(schedules.filter(s => s.status !== 'Cancelada').map(s => s.date)),
+    [schedules]
+  );
 
   // Asset Status count metrics
   const assetMetrics = useMemo(() => {
@@ -289,6 +286,12 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
     }
   };
 
+  // Envia push para os membros escalados
+  const notifyScheduledMembers = async (names: string[], date: string, serviceLabel: string) => {
+    if (names.length === 0) return;
+    await notifyCleaningTeams([{ date, service: serviceLabel, team: names }], membersList);
+  };
+
   // Open schedule modal
   const handleOpenScheduleModal = (schedule?: CleaningSchedule) => {
     if (schedule) {
@@ -296,11 +299,8 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
       setScheduleForm({
         title: schedule.title,
         date: schedule.date,
-        time: schedule.time,
         targetService: schedule.targetService,
-        leaderName: schedule.leaderName,
-        leaderPhone: schedule.leaderPhone || '',
-        teamMembersInput: (schedule.teamMembers || []).join(', '),
+        teamMembersInput: getScheduleTeam(schedule).join(', '),
         selectedAreas: schedule.areas || [],
         observations: schedule.observations || ''
       });
@@ -309,10 +309,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
       setScheduleForm({
         title: 'Limpeza & Cuidados para o Culto',
         date: format(new Date(), 'yyyy-MM-dd'),
-        time: '09:00',
         targetService: 'Culto de Domingo (18h)',
-        leaderName: '',
-        leaderPhone: '',
         teamMembersInput: '',
         selectedAreas: ['Altar e Púlpito', 'Nave do Templo e Cadeiras', 'Banheiros Masculino e Feminino'],
         observations: ''
@@ -326,10 +323,14 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
     e.preventDefault();
     if (!canManage) return;
 
-    const teamMembers = scheduleForm.teamMembersInput
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean);
+    const teamMembers = parseTeamInput(scheduleForm.teamMembersInput);
+    if (teamMembers.length === 0) {
+      alert('Informe pelo menos um membro na Equipe Encarregada.');
+      return;
+    }
+    // Quem é novo na escala recebe o aviso (na edição, só os recém-adicionados)
+    const previousTeam = editingSchedule ? getScheduleTeam(editingSchedule).map(normalizePersonName) : [];
+    const newlyScheduled = teamMembers.filter(n => !previousTeam.includes(normalizePersonName(n)));
 
     // Build initial checklist items from selected areas
     let checklist: CleaningChecklistItem[] = [];
@@ -369,10 +370,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
         await updateDoc(doc(db, 'cleaning_schedules', editingSchedule.id), {
           title: scheduleForm.title,
           date: scheduleForm.date,
-          time: scheduleForm.time,
           targetService: scheduleForm.targetService,
-          leaderName: scheduleForm.leaderName,
-          leaderPhone: scheduleForm.leaderPhone,
           teamMembers,
           areas: scheduleForm.selectedAreas,
           checklist,
@@ -383,10 +381,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
         await addDoc(collection(db, 'cleaning_schedules'), {
           title: scheduleForm.title,
           date: scheduleForm.date,
-          time: scheduleForm.time,
           targetService: scheduleForm.targetService,
-          leaderName: scheduleForm.leaderName,
-          leaderPhone: scheduleForm.leaderPhone,
           teamMembers,
           areas: scheduleForm.selectedAreas,
           checklist,
@@ -396,6 +391,10 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
         });
       }
       setIsScheduleModalOpen(false);
+
+      // Avisa por notificação push os membros escalados (não bloqueia a tela)
+      notifyScheduledMembers(newlyScheduled, scheduleForm.date, scheduleForm.targetService || scheduleForm.title)
+        .catch(err => console.warn('[Escala] Falha ao notificar equipe:', err));
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'cleaning_schedules');
     }
@@ -510,38 +509,10 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
     docPdf.save(`Patrimonio_Equipamentos_Igreja_${format(new Date(), 'yyyyMMdd')}.pdf`);
   };
 
-  // PDF Export for Cleaning Schedule
+  // PDF da escala do mês selecionado (ou do mês atual quando "todos os meses")
   const handleDownloadCleaningPDF = () => {
-    const docPdf = new jsPDF();
-    const pageWidth = docPdf.internal.pageSize.getWidth();
-
-    docPdf.setFontSize(20);
-    docPdf.setTextColor(15, 23, 42);
-    docPdf.text('Escala de Limpeza e Cuidados do Templo', pageWidth / 2, 20, { align: 'center' });
-
-    docPdf.setFontSize(10);
-    docPdf.setTextColor(100);
-    docPdf.text(`"Zelo pela tua casa" • Relatório Oficial • ${format(new Date(), 'dd/MM/yyyy HH:mm')}`, pageWidth / 2, 28, { align: 'center' });
-
-    const rows = filteredSchedules.map(s => [
-      format(new Date(s.date + 'T00:00:00'), 'dd/MM/yyyy'),
-      s.time,
-      s.title,
-      s.targetService,
-      s.leaderName + (s.leaderPhone ? ` (${s.leaderPhone})` : ''),
-      s.teamMembers.join(', ') || 'Equipe a definir',
-      s.status
-    ]);
-
-    autoTable(docPdf, {
-      startY: 35,
-      head: [['Data', 'Hora', 'Ação / Grupo', 'Para o Culto', 'Líder Responsável', 'Equipe de Servos', 'Status']],
-      body: rows,
-      headStyles: { fillColor: [15, 23, 42] },
-      styles: { fontSize: 8 }
-    });
-
-    docPdf.save(`Escala_Limpeza_Templo_${format(new Date(), 'yyyyMMdd')}.pdf`);
+    const month = scheduleMonth || format(new Date(), 'yyyy-MM');
+    downloadMonthlyCleaningPDF(schedules, month).catch(err => console.error('[PDF] Erro ao gerar escala:', err));
   };
 
   return (
@@ -568,15 +539,23 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
                 onClick={handleDownloadCleaningPDF}
                 className="flex items-center gap-2 rounded-xl border border-church-navy/15 bg-white px-4 py-3 text-xs sm:text-sm font-bold text-church-navy shadow-sm transition hover:bg-church-navy/5 active:scale-95"
               >
-                <Download className="h-4 w-4" /> Baixar Escala em PDF
+                <Download className="h-4 w-4" /> Baixar PDF do Mês
               </button>
               {canManage && (
-                <button
-                  onClick={() => handleOpenScheduleModal()}
-                  className="flex items-center gap-2 rounded-xl bg-church-navy px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-lg shadow-church-navy/20 transition hover:bg-church-navy/90 active:scale-95"
-                >
-                  <Plus className="h-4 w-4 text-church-gold" /> Nova Escala de Limpeza
-                </button>
+                <>
+                  <button
+                    onClick={() => handleOpenScheduleModal()}
+                    className="flex items-center gap-2 rounded-xl border border-church-navy/15 bg-white px-4 py-3 text-xs sm:text-sm font-bold text-church-navy shadow-sm transition hover:bg-church-navy/5 active:scale-95"
+                  >
+                    <Plus className="h-4 w-4 text-church-gold" /> Escala Avulsa
+                  </button>
+                  <button
+                    onClick={() => setIsMonthGeneratorOpen(true)}
+                    className="flex items-center gap-2 rounded-xl bg-church-navy px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-lg shadow-church-navy/20 transition hover:bg-church-navy/90 active:scale-95"
+                  >
+                    <CalendarRange className="h-4 w-4 text-church-gold" /> Gerar Escala do Mês
+                  </button>
+                </>
               )}
             </>
           ) : (
@@ -658,6 +637,22 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
 
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-church-navy/10 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-church-gold shrink-0" />
+              <input
+                type="month"
+                value={scheduleMonth}
+                onChange={(e) => setScheduleMonth(e.target.value)}
+                className="rounded-xl border border-church-navy/15 px-3 py-1.5 text-xs font-bold text-church-navy focus:border-church-gold focus:outline-none"
+                title="Mês da escala"
+              />
+              <button
+                onClick={() => setScheduleMonth(scheduleMonth ? '' : format(new Date(), 'yyyy-MM'))}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-church-navy/5 text-church-navy/70 hover:bg-church-navy/10 whitespace-nowrap"
+              >
+                {scheduleMonth ? 'Ver todos os meses' : 'Só este mês'}
+              </button>
+            </div>
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
               {['Todos', 'Agendada', 'Em andamento', 'Concluída'].map(status => (
                 <button
@@ -721,10 +716,6 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
                               <Calendar className="h-3 w-3 text-church-gold" />
                               {format(new Date(schedule.date + 'T00:00:00'), 'dd/MM/yyyy (EEE)', { locale: ptBR })}
                             </span>
-                            <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-church-navy/5 text-church-navy flex items-center gap-1">
-                              <Clock className="h-3 w-3 text-church-navy/60" />
-                              {schedule.time}
-                            </span>
                             <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
                               schedule.status === 'Concluída' 
                                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
@@ -764,36 +755,19 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
                         )}
                       </div>
 
-                      {/* Team & Leader */}
+                      {/* Equipe Encarregada */}
                       <div className="bg-church-navy/[0.02] p-3.5 rounded-2xl border border-church-navy/5 space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-church-navy/60 font-medium">Líder / Responsável:</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-church-navy">{schedule.leaderName}</span>
-                            {schedule.leaderPhone && (
-                              <a
-                                href={`https://wa.me/55${schedule.leaderPhone.replace(/\D/g, '')}?text=Olá%20irmão,%20sobre%20a%20escala%20de%20limpeza%20da%20igreja`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-emerald-600 hover:text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-bold text-[10px] flex items-center gap-1"
-                              >
-                                <Phone className="h-2.5 w-2.5" /> WhatsApp
-                              </a>
-                            )}
+                        <span className="text-xs text-church-navy/60 font-medium">Equipe Encarregada:</span>
+                        {getScheduleTeam(schedule).length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {getScheduleTeam(schedule).map((m, idx) => (
+                              <span key={idx} className="bg-white border border-church-navy/10 px-2.5 py-1 rounded-lg text-xs font-semibold text-church-navy">
+                                {m}
+                              </span>
+                            ))}
                           </div>
-                        </div>
-
-                        {schedule.teamMembers && schedule.teamMembers.length > 0 && (
-                          <div className="flex items-start justify-between text-xs pt-1 border-t border-church-navy/5">
-                            <span className="text-church-navy/60 font-medium shrink-0 mr-2">Equipe de Servos:</span>
-                            <div className="flex flex-wrap gap-1 justify-end">
-                              {schedule.teamMembers.map((m, idx) => (
-                                <span key={idx} className="bg-white border border-church-navy/10 px-2 py-0.5 rounded-md text-[11px] font-medium text-church-navy">
-                                  {m}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
+                        ) : (
+                          <p className="text-xs italic text-church-navy/40">Equipe a definir</p>
                         )}
                       </div>
 
@@ -1293,6 +1267,27 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
 
       {/* MODAL: NOVA / EDITAR ESCALA DE LIMPEZA */}
       <AnimatePresence>
+        {isMonthGeneratorOpen && (
+          <MonthlyScheduleGenerator
+            open={isMonthGeneratorOpen}
+            onClose={() => setIsMonthGeneratorOpen(false)}
+            members={membersList}
+            existingDates={existingScheduleDates}
+            onCreated={(count, month) => {
+              setScheduleMonth(month);
+              setScheduleStatusFilter('Todos');
+              setMonthCreatedToast(`${count} escalas criadas para ${monthLabel(month)}! A equipe foi avisada.`);
+              setTimeout(() => setMonthCreatedToast(null), 4500);
+            }}
+          />
+        )}
+
+        {monthCreatedToast && (
+          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3.5 text-xs font-bold text-white shadow-2xl">
+            <Check className="h-4 w-4" /> {monthCreatedToast}
+          </div>
+        )}
+
         {isScheduleModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-church-navy/60 backdrop-blur-sm">
             <motion.div
@@ -1331,7 +1326,7 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-church-navy uppercase tracking-wider mb-1">
                       Data *
@@ -1341,18 +1336,6 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
                       required
                       value={scheduleForm.date}
                       onChange={(e) => setScheduleForm({ ...scheduleForm, date: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-xl border border-church-navy/20 text-sm focus:border-church-gold focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-church-navy uppercase tracking-wider mb-1">
-                      Horário
-                    </label>
-                    <input
-                      type="time"
-                      value={scheduleForm.time}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, time: e.target.value })}
                       className="w-full px-3 py-2.5 rounded-xl border border-church-navy/20 text-sm focus:border-church-gold focus:outline-none"
                     />
                   </div>
@@ -1371,63 +1354,45 @@ export default function MaintenanceManagement({ role }: MaintenancePageProps) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-church-navy uppercase tracking-wider mb-1">
-                      Líder / Responsável *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nome do irmão responsável"
-                      value={scheduleForm.leaderName}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, leaderName: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-church-navy/20 text-sm focus:border-church-gold focus:outline-none"
-                    />
-
-                    {/* Quick suggestion button */}
-                    {membersList.length > 0 && !scheduleForm.leaderName && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        <span className="text-[10px] text-church-navy/50 mr-1">Sugestão:</span>
-                        {membersList.slice(0, 3).map(m => (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => setScheduleForm({ ...scheduleForm, leaderName: m.name, leaderPhone: m.phone || '' })}
-                            className="text-[10px] bg-church-navy/5 hover:bg-church-navy/10 px-2 py-0.5 rounded text-church-navy font-medium"
-                          >
-                            {m.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-church-navy uppercase tracking-wider mb-1">
-                      WhatsApp do Líder
-                    </label>
-                    <input
-                      type="tel"
-                      placeholder="(99) 99999-9999"
-                      value={scheduleForm.leaderPhone}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, leaderPhone: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-church-navy/20 text-sm focus:border-church-gold focus:outline-none"
-                    />
-                  </div>
-                </div>
-
                 <div>
                   <label className="block text-xs font-bold text-church-navy uppercase tracking-wider mb-1">
-                    Equipe de Servos (separados por vírgula)
+                    Equipe Encarregada * <span className="normal-case font-medium tracking-normal text-church-navy/50">(separados por vírgula)</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="Ex: Diác. Marcos, Ir. Maria, Jovem Lucas, Ir. Ana"
+                    required
+                    placeholder="Ex: Marcos Silva, Maria Souza, Lucas Lima"
                     value={scheduleForm.teamMembersInput}
                     onChange={(e) => setScheduleForm({ ...scheduleForm, teamMembersInput: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-church-navy/20 text-sm focus:border-church-gold focus:outline-none"
                   />
+
+                  {/* Adicionar membro cadastrado com um toque (garante o aviso por notificação) */}
+                  {membersList.length > 0 && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        if (!name) return;
+                        const current = parseTeamInput(scheduleForm.teamMembersInput);
+                        if (!current.some(n => normalizePersonName(n) === normalizePersonName(name))) {
+                          setScheduleForm({ ...scheduleForm, teamMembersInput: [...current, name].join(', ') });
+                        }
+                      }}
+                      className="mt-2 w-full px-3 py-2 rounded-xl border border-dashed border-church-navy/25 bg-church-navy/[0.02] text-xs font-medium text-church-navy focus:border-church-gold focus:outline-none"
+                    >
+                      <option value="">＋ Adicionar membro cadastrado à equipe...</option>
+                      {membersList
+                        .filter(m => m.name)
+                        .filter(m => !parseTeamInput(scheduleForm.teamMembersInput).some(n => normalizePersonName(n) === normalizePersonName(m.name)))
+                        .map(m => (
+                          <option key={m.id} value={m.name}>{m.name}</option>
+                        ))}
+                    </select>
+                  )}
+                  <p className="mt-1.5 text-[11px] text-church-navy/50">
+                    🔔 Cada membro escalado recebe uma notificação no celular (se tiver ativado as notificações no app).
+                  </p>
                 </div>
 
                 <div>
